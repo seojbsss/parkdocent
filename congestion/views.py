@@ -12,9 +12,9 @@ from .services import get_congestion, get_week_calendar
 
 
 def _my_character(request):
-    """로그인했으면 가장 최근에 만든 캐릭터. 없으면 None → 기본 캐릭터."""
+    """로그인했으면 대표 캐릭터(없으면 가장 최근 캐릭터). 없으면 None → 기본 캐릭터."""
     if request.user.is_authenticated:
-        return request.user.characters.order_by("-created_at").first()
+        return request.user.characters.order_by("-is_main", "-created_at").first()
     return None
 
 
