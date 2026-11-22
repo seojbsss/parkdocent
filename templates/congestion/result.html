@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+{# ─────────────────────────────────────────────────────────────
+   [임시 화면] 백엔드 동작 확인용. 걷는 캐릭터·게이지 디자인은 프론트엔드(장현지)가 교체해요.
+   넘어오는 값:
+     result     : level, level_code, score, message, best_hour, hours, hourly
+     zone, visit_date, visit_hour, event(EventDay 또는 None), has_event
+     character  : 로그인 사용자의 최근 캐릭터 (없으면 None → 기본 캐릭터)
+   ───────────────────────────────────────────────────────────── #}
+
+<p><a href="{% url 'congestion:index' %}">← 다시 고르기</a></p>
+
+<h2>{{ visit_date|date:"n월 j일 (D)" }} {{ visit_hour }}시 · {{ zone.name }}</h2>
+{% if event %}<p>🎵 이날 공연: {{ event.title }}</p>{% elif has_event %}<p>🎵 공연 있는 날로 계산했어요</p>{% endif %}
+
+<div class="stage">
+  <div class="walker busy-{{ result.level_code }}">
+    <div class="bubble">{{ result.message }}</div>
+    <span class="face">
+      {% if character %}
+        <img src="{{ character.image.url }}" alt="{{ character.nickname }}">
+      {% else %}
+        <img src="{% static 'img/default_character.svg' %}" alt="기본 캐릭터">
+      {% endif %}
+    </span>
+  </div>
+</div>
+
+<div class="card">
+  <p>혼잡도: <b class="lv-text-{{ result.level_code }}">{{ result.level }}</b> ({{ result.score }}점)</p>
+  <p>가장 한산한 시간: <b>{{ result.best_hour }}시</b></p>
+</div>
+
+<canvas id="chart" height="120"></canvas>
+{{ result.hours|json_script:"hours" }}
+{{ result.hourly|json_script:"hourly" }}
+
+<details class="card">
+  <summary>이 결과는 어떤 데이터로 계산했나요?</summary>
+  <p>한국체육산업개발 '올림픽공원 차량입출차·공연·날씨 연계 데이터'(2025)에서
+     같은 요일·시간·공연 조건의 평균 차량 수로 계산했어요.</p>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const hours = JSON.parse(document.getElementById("hours").textContent);
+  const hourly = JSON.parse(document.getElementById("hourly").textContent);
+  new Chart(document.getElementById("chart"), {
+    type: "bar",
+    data: { labels: hours.map(h => h + "시"), datasets: [{ label: "예상 차량 수", data: hourly }] }
+  });
+</script>
+{% endblock %}
