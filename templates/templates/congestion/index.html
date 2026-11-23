@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block content %}
+{# ─────────────────────────────────────────────────────────────
+   [임시 화면] 백엔드 동작 확인용. 디자인은 프론트엔드(장현지)가 교체해요.
+   넘어오는 값:
+     form, zone(지금 보는 구역), zones(구역 전체 — 탭용), transport("walk"/"car")
+     week : 7일 리스트 [{date, level, level_code, peak_hour, best_hour, event, holiday}]
+     recs : 맞춤 추천 카드 리스트 (congestion/recommend.py 주석 참고), profile
+   ───────────────────────────────────────────────────────────── #}
+
+<section>
+  {% if recs %}
+    <h2>{{ user.username }} 님을 위한 오늘 추천</h2>
+    <div class="recs">
+      {% for c in recs %}
+        <a class="card rec lv-{{ c.level_code }}"
+           href="{% url 'congestion:result' %}?date={{ c.date|date:'Y-m-d' }}&zone={{ c.zone.id }}&hour={{ c.best_hour }}&activity={{ c.interest }}">
+          <small>{{ c.interest_label }} · {{ c.main_label }} {{ c.score }}</small>
+          <b>{{ c.zone.name }} · {{ c.best_hour }}시</b>
+          <span>{{ c.message }}</span>
+          {% for h in c.hints %}<small>· {{ h }}</small>{% endfor %}
+        </a>
+      {% endfor %}
+    </div>
+  {% elif user.is_authenticated %}
+    <p class="card">🎯 <a href="{% url 'accounts:profile' %}">관심 운동과 이동수단을 입력</a>하면 나에게 맞는 장소와 시간을 추천해 드려요.</p>
+  {% else %}
+    <p class="card">🎯 <a href="{% url 'accounts:signup' %}">회원가입</a>하고 관심 운동·이동수단을 알려 주면 맞춤 추천을 받을 수 있어요.</p>
+  {% endif %}
+</section>
+
+{% if week %}
+<section>
+  <div class="tabs">
+    {% for z in zones %}
+      <a href="?zone={{ z.id }}" class="{% if z.id == zone.id %}on{% endif %}">{{ z.name }}</a>
+    {% endfor %}
+  </div>
+  <h2>이번 주 {{ zone.name }} {% if transport == "car" %}주차{% else %}인파{% endif %} 혼잡도</h2>
+  <div class="calendar">
+    {% for day in week %}
+      <a class="day lv-{{ day.level_code }}"
+         href="{% url 'congestion:result' %}?date={{ day.date|date:'Y-m-d' }}&zone={{ zone.id }}">
+        <b>{{ day.date|date:"n/j (D)" }}</b>
+        <span>{{ day.level }}</span>
+        {% if day.holiday %}<small>🎌 공휴일</small>{% endif %}
+        {% if day.event %}<small>🎵 {{ day.event }}</small>{% endif %}
+        <small>추천 {{ day.best_hour }}시</small>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if form %}
+<section>
+  <h2>언제, 어디로 가세요?</h2>
+  <form method="get" action="{% url 'congestion:result' %}" class="card">
+    {{ form.as_p }}
+    <button type="submit">혼잡도 보기</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

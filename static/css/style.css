@@ -18,6 +18,15 @@ button { background: #0b3a7e; color: #fff; border: 0; border-radius: 8px; paddin
 .lv-text-easy { color: #1d7a43; } .lv-text-normal { color: #9a6b00; } .lv-text-busy { color: #c62828; }
 @media (max-width: 600px) { .calendar { grid-template-columns: repeat(4, 1fr); } }
 
+/* 구역 탭 · 지수 카드 */
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.tabs a { padding: 6px 12px; border-radius: 16px; background: #e8f1fc; color: #0b3a7e; text-decoration: none; }
+.tabs a.on { background: #0b3a7e; color: #fff; }
+.indexes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.indexes .card { display: flex; flex-direction: column; align-items: center; margin: 0; }
+.indexes .card b { font-size: 28px; }
+.indexes .card.main { outline: 3px solid #0b3a7e; }
+
 /* 맞춤 추천 카드 */
 .recs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .rec { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: #222; }

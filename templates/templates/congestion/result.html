@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+{# ─────────────────────────────────────────────────────────────
+   [임시 화면] 백엔드 동작 확인용. 걷는 캐릭터·게이지 디자인은 프론트엔드(장현지)가 교체해요.
+   넘어오는 값:
+     result : crowd_index, parking_index, crowd_level, parking_level, road_level(None 가능), factors,
+              main("crowd"/"parking"), main_label, score, level, level_code, message, best_hour,
+              hours, hourly(대표 지수), hourly_crowd, hourly_parking, event, event_scale, holiday, rain
+     zone, visit_date, visit_hour, transport("walk"/"car"),
+     hints     : 개인화 보조 문장 리스트 (congestion/personal.py)
+     character : 대표 캐릭터 (없으면 None → 기본 캐릭터)
+   ───────────────────────────────────────────────────────────── #}
+
+<p><a href="{% url 'congestion:index' %}">← 다시 고르기</a></p>
+
+<h2>{{ visit_date|date:"n월 j일 (D)" }} {{ visit_hour }}시 · {{ zone.name }}</h2>
+{% if result.event %}<p>🎵 이날 {{ result.event.kind }}: {{ result.event.title }}{% if result.event.start_time %} ({{ result.event.start_time|time:"H:i" }} 시작){% endif %}</p>{% endif %}
+{% if result.holiday %}<p>🎌 공휴일</p>{% endif %}
+
+<div class="stage">
+  <div class="walker busy-{{ result.level_code }}">
+    <div class="bubble">{{ result.message }}</div>
+    <span class="face">
+      {% if character %}
+        <img src="{{ character.image.url }}" alt="{{ character.nickname }}">
+      {% else %}
+        <img src="{% static 'img/default_character.svg' %}" alt="기본 캐릭터">
+      {% endif %}
+    </span>
+  </div>
+</div>
+
+<div class="indexes">
+  <div class="card {% if result.main == 'crowd' %}main{% endif %}">
+    <small>🚶 인파 지수</small>
+    <b class="lv-text-{% if result.crowd_level == '여유' %}easy{% elif result.crowd_level == '보통' %}normal{% else %}busy{% endif %}">{{ result.crowd_index }}</b>
+    <span>{{ result.crowd_level }}</span>
+  </div>
+  <div class="card {% if result.main == 'parking' %}main{% endif %}">
+    <small>🚗 주차 지수</small>
+    <b class="lv-text-{% if result.parking_level == '여유' %}easy{% elif result.parking_level == '보통' %}normal{% else %}busy{% endif %}">{{ result.parking_index }}</b>
+    <span>{{ result.parking_level }}</span>
+  </div>
+  <div class="card">
+    <small>🛣️ 도로</small>
+    {% if result.road_level %}<b>{{ result.road_level }}</b>{% else %}<span>당일 실시간 연동 예정</span>{% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <p>{{ result.main_label }} 기준 가장 한산한 시간: <b>{{ result.best_hour }}시</b></p>
+  {% if result.factors %}<p>주요 요인: {{ result.factors|join:", " }}</p>{% endif %}
+  {% if hints %}
+    <ul>{% for h in hints %}<li>{{ h }}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+
+<canvas id="chart" height="120"></canvas>
+{{ result.hours|json_script:"hours" }}
+{{ result.hourly_crowd|json_script:"hourly-crowd" }}
+{{ result.hourly_parking|json_script:"hourly-parking" }}
+
+<details class="card">
+  <summary>이 결과는 어떤 데이터로 계산했나요?</summary>
+  <p>한국체육산업개발 '올림픽공원 차량입출차·공연·날씨 연계 데이터'(2025)로 요일·시간대·공휴일·공연 규모·강수를
+     변수로 한 통계 모델(일반화선형모형)을 만들고, 예측값을 같은 구역·시간대의 2025년 분포와 비교해 0~100 지수로 바꿨어요.</p>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const hours = JSON.parse(document.getElementById("hours").textContent);
+  const crowd = JSON.parse(document.getElementById("hourly-crowd").textContent);
+  const parking = JSON.parse(document.getElementById("hourly-parking").textContent);
+  new Chart(document.getElementById("chart"), {
+    type: "line",
+    data: {
+      labels: hours.map(h => h + "시"),
+      datasets: [
+        { label: "인파 지수", data: crowd, tension: 0.3 },
+        { label: "주차 지수", data: parking, tension: 0.3 }
+      ]
+    },
+    options: { scales: { y: { min: 0, max: 100 } } }
+  });
+</script>
+{% endblock %}

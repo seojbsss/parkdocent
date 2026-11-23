@@ -19,7 +19,9 @@ def signup(request):
             Profile.objects.create(
                 user=user,
                 age_group=form.cleaned_data["age_group"],
+                transport=form.cleaned_data["transport"],
                 interests=form.cleaned_data["interests"],
+                favorite_zone=form.cleaned_data["favorite_zone"],
                 prefers_quiet=form.cleaned_data["prefers_quiet"],
             )
             login(request, user)
