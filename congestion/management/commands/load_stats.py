@@ -5,7 +5,7 @@
 CSV 컬럼 (팀 약속)
   필수: weekday(0=월~6=일), hour(0~23), crowd_index(0~100), parking_index(0~100)
   선택: zone(구역 이름 — 없으면 모든 구역에 같은 값),
-        holiday(0/1), event_scale(0 없음/1 중간/2 대형), rain(0/1), factors("공연,주말")
+        holiday(0/1), event_scale(0 없음/1 중간/2 대형), rain(0/1), factors("공휴일;대형 공연(+16%)" — ; 또는 , 로 구분)
   → 처음엔 필수 컬럼만 있는 간단한 표로 시작하고, GLM 예측표가 나오면 같은 이름으로 교체하면 돼요.
 """
 import pandas as pd

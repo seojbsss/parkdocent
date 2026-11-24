@@ -17,7 +17,7 @@
         "main_label": "주차 지수",
         "score": 88, "level": "혼잡", "level_code": "busy",
         "message": "…",               # 캐릭터 말풍선
-        "best_hour": 10,              # 대표 지수가 가장 낮은 시간
+        "best_hour": 10,              # 대표 지수가 가장 낮은 시간 (7~20시 중, BEST_HOURS)
         "hours": [6, …, 23],          # 그래프 x축
         "hourly": [..],               # 대표 지수 시간대별 (그래프 y축, 예측표에 없는 시간은 None)
         "hourly_crowd": [..], "hourly_parking": [..],
@@ -28,11 +28,15 @@
 예측표(CongestionStat)가 DB에 있으면 그 값을 쓰고, 없으면 _fake() 임시 패턴을 써요.
 → 데이터 담당이 CSV 를 load_stats 로 넣으면 코드 수정 없이 진짜 값으로 바뀌어요.
 """
+import re
 from datetime import date, timedelta
+
+from django.utils import timezone
 
 from .models import CongestionStat, EventDay, Holiday
 
 HOURS = list(range(6, 24))
+BEST_HOURS = range(7, 21)      # '가장 한산한 시간' 추천은 7~20시 안에서만 (밤 11시 추천 방지)
 LEVEL_CODE = {"여유": "easy", "보통": "normal", "혼잡": "busy"}
 
 # 등급 경계 — 지수 < 앞값: 여유 / < 뒷값: 보통 / 이상: 혼잡
@@ -98,8 +102,13 @@ def event_info(d):
 
 
 def will_rain(d):
-    """[TODO] 기상청 단기예보(3일 이내)로 강수 여부. 지금은 항상 False."""
-    return False
+    """강수 여부 — 오늘이면 기상청 초단기실황(지금 비·눈 오는지), 다른 날은 아직 모름(False).
+    [선택] 내일·모레는 기상청 단기예보(getVilageFcst)의 PTY/POP 로 확장 가능."""
+    if d != timezone.localdate():
+        return False
+    from .weather import get_today_weather          # 날씨 API 실패하면 None → 비 안 옴으로
+    w = get_today_weather()
+    return bool(w and w["is_raining"])
 
 
 def get_road_level(zone, d, hour):
@@ -185,7 +194,7 @@ def get_congestion(zone, visit_date, hour, transport="walk", tone="다정"):
             if h in rows:
                 crowd[h] = round(rows[h].crowd_index)
                 parking[h] = round(rows[h].parking_index)
-                row_factors[h] = [x.strip() for x in rows[h].factors.split(",") if x.strip()]
+                row_factors[h] = [x.strip() for x in re.split(r"[;,]", rows[h].factors) if x.strip()]   # ';' 또는 ',' 로 구분
             else:
                 crowd[h], parking[h], row_factors[h] = None, None, []
         else:                                      # 예측표가 아예 없으면 임시 패턴
@@ -203,7 +212,8 @@ def get_congestion(zone, visit_date, hour, transport="walk", tone="다정"):
 
     score = main_map[hour]
     level = to_level(score, bounds)
-    best_hour = min(known, key=known.get)
+    in_range = {h: v for h, v in known.items() if h in BEST_HOURS} or known
+    best_hour = min(in_range, key=in_range.get)
 
     factors = row_factors[hour] or _computed_factors(weekday, holiday, scale, rain, event)
 
