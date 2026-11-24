@@ -128,18 +128,31 @@ def _lookup(zone, weekday, holiday, scale, rain):
     return {}
 
 
+# [임시] 구역별 붐비는 시간대 — (가운데 시각, 폭, 높이). 예측표가 들어오면 안 쓰여요.
+FAKE_PEAKS = {
+    "KSPO DOME 주변": [(14, 6, 25)],                      # 평소 한산, 공연 날 저녁에 크게 붐빔(아래 공연 보정)
+    "올림픽수영장":   [(7, 1.5, 45), (10.5, 2, 55), (19.5, 2, 50)],   # 강좌 시간
+    "장미광장":       [(15, 3, 55)],                      # 오후 나들이 (주말에 더 붐빔)
+    "북문 러닝코스":  [(7, 1.5, 55), (20, 2, 60)],         # 아침·저녁 운동
+}
+FAKE_WEEKEND = {"장미광장": 1.5, "KSPO DOME 주변": 1.3, "올림픽수영장": 1.1, "북문 러닝코스": 1.2}
+FAKE_PARKING_RATIO = {"KSPO DOME 주변": 1.1, "올림픽수영장": 0.9, "장미광장": 0.8, "북문 러닝코스": 0.5}
+
+
 def _fake(zone, weekday, hour, holiday, scale, rain):
-    """[임시] 예측표가 없을 때 쓰는 가짜 패턴 → (인파, 주차, 요인 리스트)."""
-    crowd = 15 + 45 * max(0, 1 - abs(hour - 14) / 8)
-    parking = crowd * 0.8
+    """[임시] 예측표가 없을 때 쓰는 가짜 패턴 → (인파, 주차, 요인 리스트). 구역마다 붐비는 시간이 달라요."""
+    peaks = FAKE_PEAKS.get(zone.name, [(14, 8, 45)])
+    crowd = 12 + sum(h * max(0.0, 1 - abs(hour - c) / w) for c, w, h in peaks)
+    parking = crowd * FAKE_PARKING_RATIO.get(zone.name, 0.8)
     if weekday >= 5 or holiday:
-        crowd *= 1.4
-        parking *= 1.5
+        crowd *= FAKE_WEEKEND.get(zone.name, 1.4)
+        parking *= FAKE_WEEKEND.get(zone.name, 1.4) + 0.1
     if scale and 16 <= hour <= 22:
-        boost = 1.5 if scale == 1 else 2.0
+        near_dome = zone.name.startswith("KSPO")
+        boost = (2.2 if scale == 2 else 1.6) if near_dome else (1.3 if scale == 2 else 1.1)
         crowd *= boost
         parking *= boost + 0.3
-    if rain:
+    if rain and zone.name != "올림픽수영장":            # 실내 수영장은 비 영향 적음
         crowd *= 0.6
     return min(100, round(crowd)), min(100, round(parking)), []
 

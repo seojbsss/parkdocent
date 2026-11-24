@@ -1,15 +1,21 @@
 from datetime import date
 
 from django.contrib import messages
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_GET
 
 from accounts.models import get_profile
 
+from . import chat
 from .forms import CongestionForm
 from .models import Zone
 from .personal import hints_for
 from .recommend import INTEREST_ZONES, recommend
-from .services import get_congestion, get_week_calendar
+from .services import HOURS, get_congestion
+from .weather import get_today_weather
 
 
 def _my_character(request):
@@ -35,29 +41,58 @@ def _default_zone(profile):
 
 
 def index(request):
+    """메인: ① 오늘 날씨 ② 관심사 기반 오늘 추천 1개 ③ 4개 구역 '지금' 혼잡도. 자세한 질문은 챗봇(chat_api)이 맡아요."""
     profile = _my_profile(request)
-
-    # ?zone=3 으로 구역을 바꿔 볼 수 있어요 (캘린더 위 구역 탭용)
-    zone_id = request.GET.get("zone", "")
-    zone = Zone.objects.filter(pk=int(zone_id)).first() if zone_id.isdigit() else None
-    zone = zone or _default_zone(profile)
-    if zone is None:
+    zones = list(Zone.objects.all())
+    if not zones:
         messages.warning(request, "구역 데이터가 없어요. python manage.py load_zones 를 먼저 실행하세요.")
-        return render(request, "congestion/index.html", {"form": None, "week": [], "zone": None, "zones": []})
+        return render(request, "congestion/index.html", {"now_list": [], "rec": None})
 
     transport = profile.transport if profile else "walk"
     character = _my_character(request)
     tone = character.tone if character else "다정"
 
-    form = CongestionForm(initial={"date": date.today(), "hour": 14, "zone": zone, "transport": transport})
-    week = get_week_calendar(zone, transport=transport, tone=tone)
+    # 지금 시각 (운영 시간 6~23시 밖이면 가장 가까운 시간으로)
+    now = timezone.localtime()
+    today = now.date()
+    hour = min(max(now.hour, HOURS[0]), HOURS[-1])
 
-    recs = recommend(profile, tone=tone) if profile and profile.interests else []
+    now_list = []
+    for z in zones:
+        r = get_congestion(z, today, hour, transport, tone)
+        now_list.append({"zone": z, "hour": hour, **r})
+
+    recs = recommend(profile, today, top=1, tone=tone) if profile and profile.interests else []
 
     return render(request, "congestion/index.html", {
-        "form": form, "week": week, "zone": zone, "zones": Zone.objects.all(),
-        "recs": recs, "profile": profile, "transport": transport,
+        "rec": recs[0] if recs else None,
+        "now_list": now_list,
+        "now_hour": hour,
+        "weather": get_today_weather(),          # 실패하면 None → 날씨 칸 숨김
+        "transport": transport,
+        "profile": profile,
     })
+
+
+@require_GET
+def chat_api(request):
+    """챗봇 한 턴. 브라우저가 지금까지 모은 답(date, hour, zone, activity, transport)과 입력한 글자(text)를 보내요."""
+    character = _my_character(request)
+    answers = {k: request.GET.get(k, "") for k in ("date", "hour", "zone", "activity", "transport")}
+    data = chat.reply(
+        answers,
+        Zone.objects.all(),
+        name=character.nickname if character else "공원이",
+        tone=character.tone if character else "다정",
+        text=request.GET.get("text", "").strip()[:100],
+        today=timezone.localdate(),
+        interest_zones=INTEREST_ZONES,
+        hints_for=hints_for,
+        result_url=reverse("congestion:result"),
+        character_url=reverse("characters:create"),
+        weather=get_today_weather(),
+    )
+    return JsonResponse(data, json_dumps_params={"ensure_ascii": False})
 
 
 def result(request):
