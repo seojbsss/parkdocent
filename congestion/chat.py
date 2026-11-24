@@ -20,7 +20,14 @@ AI 없이 규칙으로 동작해요. 브라우저(static/js/buddy.js)가 지금�
                      {"label": "처음부터", "reset": True}],
         "answers":  {...},   # 글자로 입력한 걸 알아들었으면 반영된 답
         "done":     True/False,
+        "pose":     "base" / "aha" / "happy" / "think",   ← 캐릭터 포즈
+        "bubble":   "캐릭터 머리 위 말풍선에 띄울 한 문장",
     }
+포즈 규칙: 질문 = 기본, 처음 인사·캐릭터 설정 = 신남, 못 알아들음 = 생각 중(물음표),
+          답을 고를 때마다 = 아하!("아하! 내일, 알겠어요!"), 공연·공휴일인 날 = 아하!,
+          혼잡도 답: 여유 = 신남 / 보통 = 기본 / 혼잡 = 아하!(느낌표, 주의)
+          → reply() 가 "bubbles" 에 차례대로 담아 줘요
+          (입력 기다리는 중 "zzz"·서버 계산 중 포즈는 static/js/buddy.js 가 정해요)
 ※ 회원가입 때 넣은 관심사는 쓰지 않고, 챗봇에서 고른 답만으로 알려줘요.
 """
 import re
@@ -72,6 +79,16 @@ QUESTIONS = {
 }
 
 CHARACTER_WORDS = ("캐릭터", "사진", "모습", "변신", "외모", "설정")
+# 정보 질문 신호 ("수영장 화장실 어디야?") vs 혼잡도 질문 신호 ("내일 수영장 붐벼?")
+INFO_WORDS = ("어디", "얼마", "까지", "요금", "가격", "위치", "운영", "방법", "화장실", "음수대", "편의점", "매점",
+              "자유수영", "예약", "입장료", "주차비", "누구", "왜", "어떻게", "뭐", "무슨", "있어", "있나", "알려")
+CROWD_WORDS = ("붐비", "붐벼", "혼잡", "사람", "한산", "많아", "많을", "복잡", "여유", "북적")
+
+
+def is_info_question(text):
+    """혼잡도 말고 다른 정보를 묻는 질문인지 (그럼 키워드 대신 LLM 에게)"""
+    t = text.replace(" ", "")
+    return any(w in t for w in INFO_WORDS) and not any(w in t for w in CROWD_WORDS)
 RESET_WORDS = ("처음", "다시", "리셋")
 
 
@@ -143,7 +160,7 @@ def understand(text, answers, zones, today):
     m = re.search(r"(?<![\d/.])(\d{1,2})\s*시", text)
     if m:
         h = int(m.group(1))
-        if ("오후" in t or "저녁" in t or "밤" in t) and h < 12:
+        if ("오후" in t or "저녁" in t or "밤" in t or h < 6) and h < 12:   # '3시' 처럼 1~5시는 오후로
             h += 12
         if h in HOURS:
             answers["hour"], found = str(h), True
@@ -165,8 +182,8 @@ def understand(text, answers, zones, today):
 
 # ───────────── 메인: 다음 말 만들기 ─────────────
 
-def reply(answers, zones, name="공원이", tone="다정", text="", today=None, interest_zones=None, hints_for=None,
-          result_url="/result/", character_url="/characters/new/", weather=None):
+def _reply(answers, zones, name="공원이", tone="다정", text="", today=None, interest_zones=None, hints_for=None,
+           result_url="/result/", character_url="/characters/new/", weather=None, free_answer=None):
     """
     answers : 지금까지 모은 답 (dict, 문자열 값)
     zones   : Zone 목록 (QuerySet 또는 list)
@@ -175,11 +192,13 @@ def reply(answers, zones, name="공원이", tone="다정", text="", today=None, 
     hints_for      : 개인화 보조 문장 함수 (personal.hints_for)
     result_url, character_url : 결과 화면·캐릭터 만들기 주소 (views 에서 reverse 로 넘겨줘요)
     weather        : 오늘 날씨 (weather.get_today_weather(), 없으면 None) — 오늘을 물어봤을 때만 말해요
+    free_answer    : 키워드로 못 알아들은 질문을 넘길 함수 (llm.ask). 없거나 None 을 돌려주면 "잘 못 알아들었어요"
     """
     today = today or date.today()
     answers = {k: str(v) for k, v in (answers or {}).items() if v not in (None, "")}
     zones = list(zones)
     messages = []
+    mood = None                                    # 질문할 때 포즈·말풍선을 바꿀 일이 있으면 (포즈, 말풍선)
 
     # 1) 글자로 입력한 경우
     if text:
@@ -190,15 +209,26 @@ def reply(answers, zones, name="공원이", tone="다정", text="", today=None, 
                 "options": [{"label": "🎨 캐릭터 만들러 가기", "href": character_url},
                             {"label": "혼잡도 계속 물어보기", "set": {}}],
                 "answers": answers, "done": False,
+                "pose": "happy", "bubble": _q(tone, "character"),
             }
         if any(w in t for w in RESET_WORDS):
             answers = {}
-        elif not understand(text, answers, zones, today):
+        elif (free_answer and is_info_question(text)) or not understand(text, answers, zones, today):
+            out = free_answer(text) if free_answer else None
+            if out is not None:                      # LLM 이 답했거나(관련) 거절했거나(무관)
+                options = [{"label": "💬 혼잡도 물어보기 계속", "set": {}}]
+                if answers:
+                    options.append({"label": "↩ 처음부터", "reset": True})
+                pose = "aha" if out["related"] else "think"
+                return {"messages": [out["answer"]], "options": options, "answers": answers, "done": False,
+                        "pose": pose, "bubble": out["answer"], "related": out["related"]}
             messages.append(_q(tone, "unknown"))
+            mood = ("think", _q(tone, "unknown"))
 
     # 2) 처음 시작
     if not answers and not text:
         messages.append(_q(tone, "hello", name=name, iyeyo=_iyeyo(name)))
+        mood = ("happy", messages[-1])
 
     # 3) 아직 안 정해진 것 → 다음 질문
     visit_date = _parse_date(answers.get("date"))
@@ -212,12 +242,12 @@ def reply(answers, zones, name="공원이", tone="다정", text="", today=None, 
                 seen.add(d)
                 options.append({"label": label, "set": {"date": d.isoformat()}})
         options.append({"label": "📅 날짜 고르기", "input": "date", "key": "date", "min": today.isoformat()})
-        return _ask(messages, _q(tone, "date"), options, answers)
+        return _ask(messages, _q(tone, "date"), options, answers, mood)
 
     if "hour" not in answers:
         options = [{"label": label, "set": {"hour": str(h)}} for h, label in HOUR_OPTIONS]
         options.append({"label": "✨ 가장 한산한 시간으로", "set": {"hour": "best"}})
-        return _ask(messages, _q(tone, "hour"), options, answers)
+        return _ask(messages, _q(tone, "hour"), options, answers, mood)
 
     zone_value = answers.get("zone")
     zone = next((z for z in zones if str(z.id) == zone_value), None)
@@ -225,32 +255,35 @@ def reply(answers, zones, name="공원이", tone="다정", text="", today=None, 
         answers.pop("zone", None)
         options = [{"label": z.name, "set": {"zone": str(z.id)}} for z in zones]
         options.append({"label": "🤔 하고 싶은 걸로 골라 줘", "set": {"zone": "auto"}})
-        return _ask(messages, _q(tone, "zone"), options, answers)
+        return _ask(messages, _q(tone, "zone"), options, answers, mood)
 
     if zone_value == "auto":
         activity = answers.get("activity")
         if activity not in INTEREST_LABELS:
             options = [{"label": label, "set": {"activity": key}} for key, label in INTEREST_CHOICES]
-            return _ask(messages, _q(tone, "activity"), options, answers)
+            return _ask(messages, _q(tone, "activity"), options, answers, mood)
         zone_name = (interest_zones or {}).get(activity, "")
         zone = next((z for z in zones if z.name == zone_name), zones[0] if zones else None)
 
     if answers.get("transport") not in ("walk", "car"):
         options = [{"label": label, "set": {"transport": key}} for key, label in TRANSPORT_OPTIONS]
-        return _ask(messages, _q(tone, "transport"), options, answers)
+        return _ask(messages, _q(tone, "transport"), options, answers, mood)
 
     if zone is None:
-        return _ask(messages, "아직 구역 데이터가 없어요. 관리자에게 load_zones 실행을 부탁해 주세요.", [], answers)
+        return _ask(messages, "아직 구역 데이터가 없어요. 관리자에게 load_zones 실행을 부탁해 주세요.", [], answers,
+                    ("think", "구역 데이터가 없어요…"))
 
     # 4) 다 모였으면 → 혼잡도 알려주기
     return _answer(messages, answers, zone, visit_date, today, tone, hints_for, result_url, weather)
 
 
-def _ask(messages, question, options, answers):
+def _ask(messages, question, options, answers, mood=None):
     messages.append(question)
     if answers:
         options = options + [{"label": "↩ 처음부터", "reset": True}]
-    return {"messages": messages, "options": options, "answers": answers, "done": False}
+    pose, bubble = mood or ("base", question)
+    return {"messages": messages, "options": options, "answers": answers, "done": False,
+            "pose": pose, "bubble": bubble}
 
 
 def _answer(messages, answers, zone, visit_date, today, tone, hints_for, result_url, weather=None):
@@ -293,5 +326,69 @@ def _answer(messages, answers, zone, visit_date, today, tone, hints_for, result_
         {"label": "↩ 처음부터", "reset": True},
     ]
     messages.append(_q(tone, "again"))
+    pose = {"easy": "happy", "normal": "base", "busy": "aha"}[r["level_code"]]
+    pre = []                                     # 결과 전에 먼저 띄울 '아하!' 말풍선
+    if r["event"]:
+        pre.append({"pose": "aha", "text": f"아하! 이날은 '{r['event'].title}' {josa(r['event'].kind, '이가')} 있어요!"})
+    elif r["holiday"]:
+        pre.append({"pose": "aha", "text": "아하! 이날은 공휴일이에요!"})
     return {"messages": messages, "options": options, "answers": answers, "done": True,
-            "level_code": r["level_code"]}
+            "level_code": r["level_code"], "pose": pose, "bubble": r["message"], "pre_bubbles": pre}
+
+
+# ───────────── 아하! 맞장구 + 말풍선 순서 ─────────────
+
+ACK = {
+    "다정": "아하! {x}, 알겠어요!",
+    "씩씩": "아하! {x}, 오케이!",
+    "츤데레": "아하… {x}? 알았어.",
+}
+
+
+def _ack_label(key, value, zones, today):
+    """방금 고른 답을 사람 말로: date → '내일', hour → '오후 3시' …"""
+    if key == "date":
+        d = _parse_date(value)
+        return _date_label(d, today) if d else None
+    if key == "hour":
+        if value == "best":
+            return "가장 한산한 시간"
+        h = int(value)
+        return f"{'오전' if h < 12 else '오후'} {h if h <= 12 else h - 12}시"
+    if key == "zone":
+        if value == "auto":
+            return None                      # 다음 질문(하고 싶은 것)으로 바로
+        return next((z.name for z in zones if str(z.id) == value), None)
+    if key == "activity":
+        return INTEREST_LABELS.get(value)
+    if key == "transport":
+        return {"walk": "걸어서·대중교통", "car": "자가용"}.get(value)
+    return None
+
+
+def reply(answers, zones, name="공원이", tone="다정", text="", new_keys=(), today=None, **kw):
+    """챗봇 한 턴. _reply() 결과에 캐릭터 말풍선 순서(bubbles)를 붙여요.
+
+    new_keys : 방금 버튼으로 고른 답의 이름들 (예: ["date"]) — 글자로 입력해서 알아들은 건 자동으로 찾아요
+    bubbles  : [{"pose": "aha", "text": "아하! 내일, 알겠어요!"}, {"pose": "base", "text": "몇 시쯤 가세요?"}]
+               → static/js/buddy.js 가 차례로 보여주고 마지막 것을 남겨 둬요
+    """
+    today = today or date.today()
+    zones = list(zones)
+    before = {k: str(v) for k, v in (answers or {}).items() if v not in (None, "")}
+    res = _reply(dict(before), zones, name=name, tone=tone, text=text, today=today, **kw)
+
+    # 방금 정해진 답 = 버튼으로 고른 것 + 글자로 새로 알아들은 것
+    after = res.get("answers", {})
+    keys = [k for k in new_keys if k in after] + [k for k in after if after.get(k) != before.get(k) and k not in new_keys]
+    if text:
+        keys = [k for k in after if after.get(k) != before.get(k)]
+
+    bubbles = []
+    labels = [lbl for k in keys if (lbl := _ack_label(k, after[k], zones, today))]
+    if labels and res.get("pose") != "think":
+        bubbles.append({"pose": "aha", "text": ACK.get(tone, ACK["다정"]).format(x=" · ".join(labels))})
+    bubbles += res.pop("pre_bubbles", [])
+    bubbles.append({"pose": res.get("pose", "base"), "text": res.get("bubble", "")})
+    res["bubbles"] = bubbles
+    return res

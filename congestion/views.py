@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 
 from accounts.models import get_profile
 
-from . import chat
+from . import chat, llm
 from .forms import CongestionForm
 from .models import Zone
 from .personal import hints_for
@@ -79,18 +79,28 @@ def chat_api(request):
     """챗봇 한 턴. 브라우저가 지금까지 모은 답(date, hour, zone, activity, transport)과 입력한 글자(text)를 보내요."""
     character = _my_character(request)
     answers = {k: request.GET.get(k, "") for k in ("date", "hour", "zone", "activity", "transport")}
+    name = character.nickname if character else "공원이"
+    tone = character.tone if character else "다정"
+
+    # 하루 질문 수 제한용: 로그인했으면 사용자, 아니면 세션
+    if not request.session.session_key:
+        request.session.save()
+    client_key = f"u{request.user.id}" if request.user.is_authenticated else f"s{request.session.session_key}"
+
     data = chat.reply(
         answers,
         Zone.objects.all(),
-        name=character.nickname if character else "공원이",
-        tone=character.tone if character else "다정",
+        name=name,
+        tone=tone,
         text=request.GET.get("text", "").strip()[:100],
+        new_keys=[k for k in request.GET.get("new", "").split(",") if k],   # 방금 버튼으로 고른 답
         today=timezone.localdate(),
         interest_zones=INTEREST_ZONES,
         hints_for=hints_for,
         result_url=reverse("congestion:result"),
         character_url=reverse("characters:create"),
         weather=get_today_weather(),
+        free_answer=lambda text: llm.ask(text, tone=tone, name=name, client_key=client_key),   # 자유 질문 (.env 에 키 있을 때만)
     )
     return JsonResponse(data, json_dumps_params={"ensure_ascii": False})
 

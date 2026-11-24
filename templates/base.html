@@ -35,13 +35,17 @@
     {% block content %}{% endblock %}
   </main>
 
-  {% comment %} ── 돌아다니는 캐릭터 + 챗봇 (모든 화면 공통) ──
-     buddy.name / buddy.tone / buddy.image / buddy.is_default ← characters/context_processors.py
-     캐릭터를 누르면 챗봇이 열려요. 동작은 static/js/buddy.js {% endcomment %}
-  <button type="button" class="buddy" id="buddy" title="{{ buddy.name }}에게 물어보기">
-    <img src="{{ buddy.image }}" alt="{{ buddy.name }}">
-    <span class="buddy-tip">💬</span>
-  </button>
+  {% comment %} ── 캐릭터 + 챗봇 (모든 화면 공통) ──
+     처음엔 왼쪽 아래에 가만히 서 있다가, 누르거나 챗봇을 열면 돌아다니며 말풍선으로 알려줘요.
+     buddy.name / buddy.tone / buddy.image / buddy.poses(base·aha·happy·think) ← characters/context_processors.py
+     동작은 static/js/buddy.js {% endcomment %}
+  {{ buddy.poses|json_script:"buddy-poses" }}
+  <div class="buddy" id="buddy">
+    <div class="buddy-bubble" id="buddy-bubble">{{ buddy.name }}에게 물어보세요! 💬</div>
+    <button type="button" class="buddy-body" id="buddy-body" title="{{ buddy.name }}에게 물어보기">
+      <img id="buddy-img" src="{{ buddy.image }}" alt="{{ buddy.name }}">
+    </button>
+  </div>
 
   <aside class="chat" id="chat" hidden
          data-api="{% url 'congestion:chat_api' %}">

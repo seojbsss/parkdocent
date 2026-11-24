@@ -8,7 +8,10 @@
 <div class="recs">
   {% for c in characters %}
     <div class="card char-card">
-      <img class="dot" src="{{ c.image.url }}" alt="{{ c.nickname }}">
+      <img class="char-main" src="{{ c.image.url }}" alt="{{ c.nickname }}">
+      <div class="char-poses">
+        {% for pose, url in c.pose_urls.items %}<img src="{{ url }}" alt="{{ pose }}" title="{{ pose }}">{% endfor %}
+      </div>
       <b>{{ c.nickname }}</b> <small>말투: {{ c.tone }}</small>
       {% if c.is_main %}
         <span>⭐ 대표 캐릭터</span>

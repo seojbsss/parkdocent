@@ -1,34 +1,90 @@
-// 돌아다니는 캐릭터 + 제한형 챗봇
-// 서버(congestion/chat.py)가 다음 질문과 버튼을 정해 주고, 여기서는 그리기만 해요.
+// 캐릭터 + 제한형 챗봇
+// · 처음엔 왼쪽 아래에 가만히 서 있어요. 누르거나 챗봇을 열면 돌아다니기 시작해요.
+// · 서버(congestion/chat.py)가 다음 질문·버튼·말풍선 순서(bubbles: [{pose, text}, …])를 정해 주고, 여기서는 그리기만 해요.
+//   예) 답을 고르면 "아하! 내일, 알겠어요!"(아하 포즈) → 1.6초 뒤 "몇 시쯤 가세요?"(기본 포즈)
+// · 포즈 4가지: base(기본) / aha(아하!) / happy(신남) / think(생각 중)
+// · 입력 중이거나 한동안 아무것도 안 하면 "기다리는 중... zzz", 서버에 묻는 동안은 생각 중 포즈
 // 모은 답(answers)은 이 화면에서만 기억해요 (새로고침하면 처음부터).
 (function () {
   const buddy = document.getElementById("buddy");
   const chat = document.getElementById("chat");
   if (!buddy || !chat) return;
 
+  const body = document.getElementById("buddy-body");
+  const img = document.getElementById("buddy-img");
+  const speech = document.getElementById("buddy-bubble");
+  const poses = JSON.parse(document.getElementById("buddy-poses").textContent);
   const log = document.getElementById("chat-log");
   const optionsBox = document.getElementById("chat-options");
   const form = document.getElementById("chat-form");
   const input = document.getElementById("chat-text");
   const api = chat.dataset.api;
+
+  const WAIT_TEXT = "기다리는 중... zzz";
+  const IDLE_MS = 12000;            // 이만큼 아무것도 안 하면 zzz
   let answers = {};
   let started = false;
+  let sleeping = false;
+  let idleTimer = null;
+  let playTimer = null;
+  const STEP_MS = 1600;             // 말풍선 하나 보여주는 시간
 
-  // ── 캐릭터가 화면 아래를 왔다 갔다 ──
-  let x = 20, dir = 1;
+  // 포즈 그림 미리 불러오기 (바꿀 때 깜빡이지 않게)
+  Object.values(poses).forEach(src => { const i = new Image(); i.src = src; });
+
+  // ── 포즈 + 말풍선 ──
+  function setPose(pose) {
+    img.src = poses[pose] || poses.base;
+    buddy.dataset.pose = pose;
+  }
+  function say(text, pose) {
+    sleeping = false;
+    buddy.classList.remove("sleepy");
+    speech.textContent = text;
+    speech.hidden = !text;
+    if (pose) setPose(pose);
+    resetIdle();
+  }
+  function play(bubbles) {          // 말풍선 여러 개를 차례로, 마지막 것은 그대로 남겨요
+    clearTimeout(playTimer);
+    const list = (bubbles || []).filter(b => b && b.text);
+    if (!list.length) return;
+    let i = 0;
+    (function next() {
+      say(list[i].text, list[i].pose || "base");
+      i += 1;
+      if (i < list.length) playTimer = setTimeout(next, STEP_MS);
+    })();
+  }
+  function sleep() {
+    clearTimeout(playTimer);
+    sleeping = true;
+    buddy.classList.add("sleepy");
+    speech.textContent = WAIT_TEXT;
+    speech.hidden = false;
+    setPose("base");
+  }
+  function resetIdle() {
+    clearTimeout(idleTimer);
+    if (!chat.hidden) idleTimer = setTimeout(sleep, IDLE_MS);
+  }
+
+  // ── 챗봇이 열려 있을 때만 화면 아래를 왔다 갔다 (zzz 중엔 멈춤) ──
+  let x = 16, dir = 1;
   function walk() {
-    if (chat.hidden) {
-      const max = window.innerWidth - buddy.offsetWidth - 20;
-      x += dir * 1.2;
-      if (x > max || x < 20) { dir *= -1; x = Math.min(Math.max(x, 20), max); }
+    if (!chat.hidden && !sleeping) {
+      const chatLeft = chat.getBoundingClientRect().left;
+      const max = Math.max(16, chatLeft - buddy.offsetWidth - 16);   // 챗봇 창 왼쪽까지만
+      x += dir * 0.8;
+      if (x > max || x < 16) { dir *= -1; x = Math.min(Math.max(x, 16), max); }
       buddy.style.left = x + "px";
-      buddy.classList.toggle("flip", dir < 0);
+      body.classList.toggle("flip", dir < 0);
     }
     requestAnimationFrame(walk);
   }
   requestAnimationFrame(walk);
 
-  // ── 말풍선 ──
+  // ── 챗봇 말풍선(창 안) ──
   function bubble(text, who) {
     const div = document.createElement("div");
     div.className = "chat-msg " + who;
@@ -38,6 +94,7 @@
   }
 
   // ── 버튼 그리기 ──
+  function choose(label) { bubble(label, "me"); }
   function drawOptions(options) {
     optionsBox.innerHTML = "";
     options.forEach(opt => {
@@ -51,11 +108,12 @@
         wrap.textContent = opt.label + " ";
         const d = document.createElement("input");
         d.type = "date"; if (opt.min) d.min = opt.min;
+        d.addEventListener("focus", sleep);              // 날짜 고르는 중 → zzz
         d.addEventListener("change", () => {
           if (!d.value) return;
-          bubble(d.value, "me");
+          choose(d.value);
           answers[opt.key] = d.value;
-          send();
+          send("", [opt.key]);
         });
         wrap.appendChild(d);
         optionsBox.appendChild(wrap);
@@ -63,12 +121,13 @@
         const b = document.createElement("button");
         b.type = "button"; b.textContent = opt.label; b.className = "chip";
         b.addEventListener("click", () => {
-          bubble(opt.label, "me");
+          choose(opt.label);
           if (opt.reset) answers = {};
+          const newKeys = [];
           Object.entries(opt.set || {}).forEach(([k, v]) => {
-            if (v === null) delete answers[k]; else answers[k] = v;
+            if (v === null) delete answers[k]; else { answers[k] = v; newKeys.push(k); }
           });
-          send();
+          send("", newKeys);
         });
         optionsBox.appendChild(b);
       }
@@ -76,31 +135,48 @@
   }
 
   // ── 서버에 물어보기 ──
-  async function send(text) {
+  async function send(text, newKeys) {
     const params = new URLSearchParams(answers);
     if (text) params.set("text", text);
+    if (newKeys && newKeys.length) params.set("new", newKeys.join(","));
     optionsBox.innerHTML = "<small>…</small>";
+    say("음… 알아보는 중!", "think");
     try {
       const res = await fetch(api + "?" + params.toString());
       const data = await res.json();
       answers = data.answers || {};
       data.messages.forEach(m => bubble(m, "bot"));
       drawOptions(data.options || []);
+      play(data.bubbles || [{ pose: data.pose, text: data.bubble || data.messages[data.messages.length - 1] }]);
     } catch (e) {
       bubble("앗, 연결이 잠깐 끊겼어요. 다시 눌러 주세요!", "bot");
       drawOptions([{ label: "다시 시도", set: {} }]);
+      say("앗, 연결이 끊겼어요…", "think");
     }
   }
 
   // ── 열기·닫기 ──
   function open() {
     chat.hidden = false;
-    if (!started) { started = true; send(); }
-    input.focus();
+    document.body.classList.add("chat-open");
+    if (!started) { started = true; send(); } else { say("다시 왔네요! 뭐든 골라 주세요.", "happy"); }
   }
-  buddy.addEventListener("click", () => (chat.hidden ? open() : (chat.hidden = true)));
-  document.getElementById("chat-close").addEventListener("click", () => (chat.hidden = true));
+  function close() {
+    chat.hidden = true;
+    document.body.classList.remove("chat-open");
+    clearTimeout(idleTimer);
+    clearTimeout(playTimer);
+    sleeping = false;
+    buddy.classList.remove("sleepy");
+    x = 16; buddy.style.left = x + "px"; body.classList.remove("flip");   // 제자리로
+    say("궁금하면 또 불러 주세요!", "base");
+  }
+  body.addEventListener("click", () => (chat.hidden ? open() : close()));
+  document.getElementById("chat-close").addEventListener("click", close);
   document.querySelectorAll("[data-open-chat]").forEach(el => el.addEventListener("click", open));
+
+  // 글자 입력 중 → zzz
+  input.addEventListener("input", () => { if (input.value.trim()) sleep(); });
 
   form.addEventListener("submit", e => {
     e.preventDefault();
