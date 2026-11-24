@@ -3,26 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}올림픽공원 혼잡도 도슨트{% endblock %}</title>
+  <title>{% block title %}올팍 · 올림픽공원 혼잡도 도슨트{% endblock %}</title>
+  {% comment %} 글꼴: 나눔스퀘어라운드 (제목은 굵게) {% endcomment %}
+  <link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/nanum-square-round.css">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
   {% block head %}{% endblock %}
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{% url 'congestion:index' %}">🏟️ 올림픽공원 혼잡도 도슨트</a>
-    <nav>
-      {% if user.is_authenticated %}
-        <a href="{% url 'characters:list' %}">내 캐릭터</a>
-        <a href="{% url 'accounts:profile' %}">{{ user.username }} 님 · 내 정보</a>
-        <form method="post" action="{% url 'accounts:logout' %}" class="inline">
-          {% csrf_token %}
-          <button type="submit" class="link">로그아웃</button>
-        </form>
-      {% else %}
-        <a href="{% url 'accounts:login' %}">로그인</a>
-        <a href="{% url 'accounts:signup' %}">회원가입</a>
-      {% endif %}
-    </nav>
+    <div class="topbar-inner">
+      <a class="brand" href="{% url 'congestion:index' %}" aria-label="올팍 홈">
+        올팍<span class="brand-dot" aria-hidden="true"></span>
+      </a>
+      <nav class="nav">
+        {% if user.is_authenticated %}
+          <a href="{% url 'characters:list' %}">내 캐릭터</a>
+          <a href="{% url 'accounts:profile' %}">내 정보<span class="nav-user">{{ user.username }}</span></a>
+          <form method="post" action="{% url 'accounts:logout' %}" class="inline">
+            {% csrf_token %}
+            <button type="submit" class="link">로그아웃</button>
+          </form>
+        {% else %}
+          <a href="{% url 'accounts:login' %}">로그인</a>
+          <a href="{% url 'accounts:signup' %}" class="nav-cta">회원가입</a>
+        {% endif %}
+      </nav>
+    </div>
   </header>
 
   <main class="container">
@@ -38,10 +44,10 @@
   {% comment %} ── 캐릭터 + 챗봇 (모든 화면 공통) ──
      처음엔 왼쪽 아래에 가만히 서 있다가, 누르거나 챗봇을 열면 돌아다니며 말풍선으로 알려줘요.
      buddy.name / buddy.tone / buddy.image / buddy.poses(base·aha·happy·think) ← characters/context_processors.py
-     동작은 static/js/buddy.js {% endcomment %}
+     동작은 static/js/buddy.js — 아래 id 들은 JS 가 찾으니 바꾸지 마세요. {% endcomment %}
   {{ buddy.poses|json_script:"buddy-poses" }}
   <div class="buddy" id="buddy">
-    <div class="buddy-bubble" id="buddy-bubble">{{ buddy.name }}에게 물어보세요! 💬</div>
+    <div class="buddy-bubble" id="buddy-bubble">{{ buddy.name }}에게 물어보세요!</div>
     <button type="button" class="buddy-body" id="buddy-body" title="{{ buddy.name }}에게 물어보기">
       <img id="buddy-img" src="{{ buddy.image }}" alt="{{ buddy.name }}">
     </button>
@@ -52,13 +58,15 @@
     <header class="chat-head">
       <img src="{{ buddy.image }}" alt="">
       <b>{{ buddy.name }}</b>
-      <a href="{% url 'characters:create' %}" class="chat-setting">🎨 캐릭터 설정</a>
-      <button type="button" class="link" id="chat-close" aria-label="닫기">✕</button>
+      <a href="{% url 'characters:create' %}" class="chat-setting">캐릭터 설정</a>
+      <button type="button" class="link chat-close" id="chat-close" aria-label="닫기">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
     </header>
     <div class="chat-log" id="chat-log" aria-live="polite"></div>
     <div class="chat-options" id="chat-options"></div>
     <form class="chat-input" id="chat-form">
-      <input type="text" id="chat-text" maxlength="100" placeholder="예: 내일 3시 수영장 / 캐릭터 바꾸고 싶어">
+      <input type="text" id="chat-text" maxlength="100" placeholder="예: 내일 3시 수영장">
       <button type="submit">보내기</button>
     </form>
   </aside>

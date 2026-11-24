@@ -1,18 +1,33 @@
 {% extends "base.html" %}
 
-{% block content %}
-{# [임시 화면] 프론트엔드(장현지)가 디자인 교체. 넘어오는 값: form, credits #}
-<h2>내 도트 캐릭터 만들기</h2>
-<p>사진을 올리면 도트 캐릭터로 바꿔 드려요. 남은 크레딧: <b>{{ credits }}개</b> (만들 때마다 1개 사용)</p>
+{% block title %}캐릭터 만들기 · 올팍{% endblock %}
 
-{% if credits > 0 %}
-<form method="post" enctype="multipart/form-data" class="card">  {# enctype 빠뜨리면 사진이 안 올라가요! #}
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">도트 캐릭터 만들기</button>
-</form>
-<p><small>※ 올린 원본 사진은 서버에 저장하지 않고, 도트로 바꾼 캐릭터 이미지만 저장해요. 캐릭터는 언제든 삭제할 수 있어요.</small></p>
-{% else %}
-<p class="card">크레딧을 다 썼어요. <a href="{% url 'characters:list' %}">내 캐릭터 목록</a>에서 이미 만든 캐릭터를 대표로 고를 수 있어요.</p>
-{% endif %}
+{% block content %}
+{# 넘어오는 값: form, credits #}
+<div class="narrow">
+  <a class="back" href="{% url 'characters:list' %}">← 내 캐릭터</a>
+  <header class="page-head">
+    <h1>내 캐릭터 만들기</h1>
+    <p class="lead">사진 한 장이면 공원을 같이 걸어 다닐 캐릭터가 생겨요.</p>
+  </header>
+
+  <div class="stat-row">
+    <span>남은 크레딧 <small>(만들 때마다 1개 사용)</small></span>
+    <b>{{ credits }}개</b>
+  </div>
+
+  {% if credits > 0 %}
+  <form method="post" enctype="multipart/form-data" class="card form">  {# enctype 빠뜨리면 사진이 안 올라가요! #}
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-accent btn-block">캐릭터 만들기</button>
+  </form>
+  <p class="note">올린 원본 사진은 서버에 저장하지 않고, 캐릭터 그림만 저장해요. 캐릭터는 언제든 지울 수 있어요.</p>
+  {% else %}
+  <div class="empty">
+    <p><b>크레딧을 다 썼어요.</b> 이미 만든 캐릭터 중에서 대표를 골라 보세요.</p>
+    <a class="btn btn-line" href="{% url 'characters:list' %}">내 캐릭터 목록</a>
+  </div>
+  {% endif %}
+</div>
 {% endblock %}

@@ -1,31 +1,45 @@
 {% extends "base.html" %}
 
-{% block content %}
-{# [임시 화면] 프론트엔드(장현지)가 디자인 교체. 넘어오는 값: characters, credits #}
-<h2>내 캐릭터</h2>
-<p>남은 크레딧: <b>{{ credits }}개</b> · <a href="{% url 'characters:create' %}">＋ 새 캐릭터 만들기</a></p>
+{% block title %}내 캐릭터 · 올팍{% endblock %}
 
-<div class="recs">
+{% block content %}
+{# 넘어오는 값: characters, credits #}
+<header class="page-head page-head-row">
+  <div>
+    <h1>내 캐릭터</h1>
+    <p class="lead">대표 캐릭터가 화면을 돌아다니며 혼잡도를 알려 줘요. 남은 크레딧 <b>{{ credits }}개</b></p>
+  </div>
+  <a class="btn btn-accent" href="{% url 'characters:create' %}">＋ 새 캐릭터</a>
+</header>
+
+<div class="chars">
   {% for c in characters %}
-    <div class="card char-card">
-      <img class="char-main" src="{{ c.image.url }}" alt="{{ c.nickname }}">
+    <article class="char {% if c.is_main %}is-main{% endif %}">
+      {% if c.is_main %}<span class="char-flag">대표</span>{% endif %}
+      <div class="char-stage"><img class="char-main" src="{{ c.image.url }}" alt="{{ c.nickname }}"></div>
       <div class="char-poses">
         {% for pose, url in c.pose_urls.items %}<img src="{{ url }}" alt="{{ pose }}" title="{{ pose }}">{% endfor %}
       </div>
-      <b>{{ c.nickname }}</b> <small>말투: {{ c.tone }}</small>
-      {% if c.is_main %}
-        <span>⭐ 대표 캐릭터</span>
-      {% else %}
-        <form method="post" action="{% url 'characters:set_main' c.pk %}">
-          {% csrf_token %}<button type="submit">대표로 정하기</button>
+      <div class="char-info">
+        <b>{{ c.nickname }}</b>
+        <span>{{ c.tone }} 말투</span>
+      </div>
+      <div class="char-actions">
+        {% if not c.is_main %}
+          <form method="post" action="{% url 'characters:set_main' c.pk %}">
+            {% csrf_token %}<button type="submit" class="btn btn-sm">대표로 정하기</button>
+          </form>
+        {% endif %}
+        <form method="post" action="{% url 'characters:delete' c.pk %}">
+          {% csrf_token %}<button type="submit" class="btn btn-sm btn-ghost danger">삭제</button>
         </form>
-      {% endif %}
-      <form method="post" action="{% url 'characters:delete' c.pk %}">
-        {% csrf_token %}<button type="submit" class="danger">삭제</button>
-      </form>
-    </div>
+      </div>
+    </article>
   {% empty %}
-    <p class="card">아직 캐릭터가 없어요. <a href="{% url 'characters:create' %}">사진으로 만들어 보세요!</a></p>
+    <div class="empty">
+      <p><b>아직 캐릭터가 없어요.</b> 사진 한 장으로 나만의 캐릭터를 만들어 보세요.</p>
+      <a class="btn btn-line" href="{% url 'characters:create' %}">캐릭터 만들기</a>
+    </div>
   {% endfor %}
 </div>
 {% endblock %}

@@ -75,12 +75,14 @@
   }
 
   // ── 챗봇이 열려 있을 때만 화면 아래를 왔다 갔다 (zzz·아하!·생각 중엔 멈춤) ──
+  // 좁은 화면(style.css 의 같은 숫자)에선 캐릭터가 챗봇 창 '위'에 서니까 화면 전체 너비를 걸어요.
+  const STACKED = window.matchMedia("(max-width: 700px)");
   let x = 16, dir = 1;
   function walk() {
     const still = sleeping || STILL_POSES.includes(buddy.dataset.pose);
     if (!chat.hidden && !still) {
-      const chatLeft = chat.getBoundingClientRect().left;
-      const max = Math.max(16, chatLeft - buddy.offsetWidth - 16);   // 챗봇 창 왼쪽까지만
+      const edge = STACKED.matches ? window.innerWidth : chat.getBoundingClientRect().left;  // 넓은 화면: 챗봇 창 왼쪽까지만
+      const max = Math.max(16, edge - buddy.offsetWidth - 16);
       x += dir * 0.8;
       if (x > max || x < 16) { dir *= -1; x = Math.min(Math.max(x, 16), max); }
       buddy.style.left = x + "px";
