@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block content %}
+{# [임시 화면] 프론트엔드(장현지)가 디자인 교체. 넘어오는 값: job(nickname, status)
+   2초마다 {% url 'characters:job_status' job.pk %} 를 불러서 상태를 바꿔 보여줘요.
+   status: pending(대기) → running(만드는 중) → done(완료, poses·next_url) / failed(실패, message·retry_url) #}
+<h2>'{{ job.nickname }}' 캐릭터 만드는 중</h2>
+<div class="card" id="job-box">
+  <p id="job-msg">잠시만 기다려 주세요...</p>
+  <div class="char-poses" id="job-poses"></div>
+  <p id="job-next"></p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const url = "{% url 'characters:job_status' job.pk %}";
+  const msg = document.getElementById("job-msg");
+  const poses = document.getElementById("job-poses");
+  const next = document.getElementById("job-next");
+  const started = Date.now();
+
+  async function poll() {
+    let s;
+    try { s = await (await fetch(url)).json(); }
+    catch (e) { setTimeout(poll, 3000); return; }
+    const sec = Math.round((Date.now() - started) / 1000);
+
+    if (s.status === "pending") {
+      msg.textContent = s.generator_online
+        ? `순서를 기다리는 중이에요 (앞에 ${s.ahead}명 · ${sec}초)`
+        : `캐릭터 생성기가 꺼져 있어요. 켜지면 바로 만들어 드릴게요 (${sec}초)`;
+    } else if (s.status === "running") {
+      msg.textContent = `캐릭터를 그리는 중이에요... 보통 20~60초 걸려요 (${sec}초)`;
+    } else if (s.status === "done") {
+      msg.textContent = "완성! 🎉";
+      poses.innerHTML = Object.entries(s.poses).map(([p, u]) => `<img src="${u}" alt="${p}" title="${p}" style="width:128px;height:128px">`).join("");
+      next.innerHTML = `<a href="${s.next_url}">내 캐릭터 목록으로 →</a>`;
+      return;
+    } else if (s.status === "failed") {
+      msg.textContent = s.message;
+      next.innerHTML = `<a href="${s.retry_url}">다른 사진으로 다시 만들기 →</a>`;
+      return;
+    }
+    setTimeout(poll, 2000);
+  }
+  poll();
+})();
+</script>
+{% endblock %}
