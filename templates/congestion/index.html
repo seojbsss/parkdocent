@@ -1,56 +1,66 @@
 {% extends "base.html" %}
 
 {% block content %}
-{# ─────────────────────────────────────────────────────────────
+{% comment %} ─────────────────────────────────────────────────────────────
    [임시 화면] 백엔드 동작 확인용. 디자인은 프론트엔드(장현지)가 교체해요.
-   넘어오는 값: form, week(7일 리스트), zone,
-               recs(맞춤 추천 카드 리스트 — congestion/recommend.py 주석 참고), profile
-   ───────────────────────────────────────────────────────────── #}
+   넘어오는 값:
+     rec      : 관심사 기반 오늘 추천 1개 (없으면 None) — congestion/recommend.py 주석의 카드 모양
+     now_list : 4개 구역 '지금' 혼잡도 리스트 [{zone, hour, score, level, level_code, main_label,
+                crowd_index, parking_index, best_hour, message, event, ...}] (get_congestion 반환 값 + zone, hour)
+     now_hour : 기준 시간(6~23), transport("walk"/"car"), profile
+     weather  : 오늘 날씨 (없으면 None) {temp, sky, rain, is_raining, rain_mm, humidity, wind, emoji, summary, tip, base}
+                — congestion/weather.py 주석 참고
+   챗봇·돌아다니는 캐릭터는 base.html + static/js/buddy.js 에 있어요. 챗봇 열기 버튼: data-open-chat
+   ───────────────────────────────────────────────────────────── {% endcomment %}
+
+{% if weather %}
+<section class="card weather">
+  <span class="weather-emoji">{{ weather.emoji }}</span>
+  <div>
+    <b>오늘 올림픽공원 {{ weather.temp|floatformat:1 }}℃ · {% if weather.is_raining %}{{ weather.rain }}{% else %}{{ weather.sky|default:"비 안 옴" }}{% endif %}</b>
+    <p>{{ weather.tip }}</p>
+    <small>습도 {{ weather.humidity }}% · 바람 {{ weather.wind }}m/s{% if weather.rain_mm %} · 강수 {{ weather.rain_mm }}mm{% endif %} · 기상청 {{ weather.base }}</small>
+  </div>
+</section>
+{% endif %}
 
 <section>
-  {% if recs %}
+  {% if rec %}
     <h2>{{ user.username }} 님을 위한 오늘 추천</h2>
-    <div class="recs">
-      {% for c in recs %}
-        <a class="card rec lv-{{ c.level_code }}"
-           href="{% url 'congestion:result' %}?date={{ c.date|date:'Y-m-d' }}&zone={{ c.zone.id }}&hour={{ c.best_hour }}">
-          <small>{{ c.interest_label }}</small>
-          <b>{{ c.zone.name }} · {{ c.best_hour }}시</b>
-          <span>{{ c.message }}</span>
-        </a>
-      {% endfor %}
-    </div>
+    <a class="card rec lv-{{ rec.level_code }}"
+       href="{% url 'congestion:result' %}?date={{ rec.date|date:'Y-m-d' }}&zone={{ rec.zone.id }}&hour={{ rec.best_hour }}&activity={{ rec.interest }}">
+      <small>{{ rec.interest_label }} · {{ rec.main_label }} {{ rec.score }}</small>
+      <b>{{ rec.zone.name }} · {{ rec.best_hour }}시</b>
+      <span>{{ rec.message }}</span>
+      {% for h in rec.hints %}<small>· {{ h }}</small>{% endfor %}
+    </a>
   {% elif user.is_authenticated %}
-    <p class="card">🎯 <a href="{% url 'accounts:profile' %}">관심사를 입력</a>하면 나에게 맞는 장소와 시간을 추천해 드려요.</p>
+    <p class="card">🎯 <a href="{% url 'accounts:profile' %}">관심 운동을 입력</a>하면 오늘 가기 좋은 곳을 추천해 드려요.</p>
   {% else %}
-    <p class="card">🎯 <a href="{% url 'accounts:signup' %}">회원가입</a>하고 연령대·관심사를 알려 주면 맞춤 추천을 받을 수 있어요.</p>
+    <p class="card">🎯 <a href="{% url 'accounts:signup' %}">회원가입</a>하고 관심 운동을 알려 주면 오늘 추천을 받을 수 있어요.</p>
   {% endif %}
 </section>
 
-{% if week %}
+{% if now_list %}
 <section>
-  <h2>이번 주 {{ zone.name }} 혼잡도</h2>
-  <div class="calendar">
-    {% for day in week %}
-      <a class="day lv-{{ day.level_code }}"
-         href="{% url 'congestion:result' %}?date={{ day.date|date:'Y-m-d' }}&zone={{ zone.id }}">
-        <b>{{ day.date|date:"n/j (D)" }}</b>
-        <span>{{ day.level }}</span>
-        {% if day.event %}<small>🎵 {{ day.event }}</small>{% endif %}
-        <small>추천 {{ day.best_hour }}시</small>
+  <h2>지금 올림픽공원 ({{ now_hour }}시 · {% if transport == "car" %}주차{% else %}인파{% endif %} 기준)</h2>
+  <div class="now-grid">
+    {% for z in now_list %}
+      <a class="card now lv-{{ z.level_code }}"
+         href="{% url 'congestion:result' %}?date={% now 'Y-m-d' %}&zone={{ z.zone.id }}&hour={{ z.hour }}&transport={{ transport }}">
+        <b>{{ z.zone.name }}</b>
+        <span class="now-level">{{ z.level }}</span>
+        <small>{{ z.main_label }} {{ z.score }}</small>
+        {% if z.event %}<small>🎵 {{ z.event.title }}</small>{% endif %}
+        <small>오늘 가장 한산: {{ z.best_hour }}시</small>
       </a>
     {% endfor %}
   </div>
 </section>
 {% endif %}
 
-{% if form %}
-<section>
-  <h2>언제, 어디로 가세요?</h2>
-  <form method="get" action="{% url 'congestion:result' %}" class="card">
-    {{ form.as_p }}
-    <button type="submit">혼잡도 보기</button>
-  </form>
+<section class="card chat-cta">
+  <p>💬 <b>언제, 어디로 가세요?</b> {{ buddy.name }}에게 날짜·시간·장소를 알려 주면 자세히 알려 드려요.</p>
+  <button type="button" data-open-chat>{{ buddy.name }}에게 물어보기</button>
 </section>
-{% endif %}
 {% endblock %}

@@ -9,12 +9,12 @@ from accounts.models import get_profile
 
 from .forms import CharacterForm
 from .models import Character
-from .pixelate import pixelate
+from .maker import make_character
 
 
 @login_required
 def create(request):
-    """사진 업로드 → 도트화 → 캐릭터 저장 → 크레딧 1 차감. 원본 사진은 저장하지 않아요."""
+    """사진 업로드 → 캐릭터 포즈 그림(현수 님 생성기 4장, 실패 시 도트화 1장) → 저장 → 크레딧 1 차감. 원본 사진은 저장하지 않아요."""
     profile = get_profile(request.user)
 
     if request.method == "POST":
@@ -25,9 +25,9 @@ def create(request):
         form = CharacterForm(request.POST, request.FILES)      # 사진은 request.FILES 로 들어와요
         if form.is_valid():
             try:
-                png = pixelate(form.cleaned_data["photo"], grid=form.cleaned_data["grid"])
+                poses, _source = make_character(form.cleaned_data["photo"])
             except Exception:
-                form.add_error("photo", "이 사진은 도트로 바꿀 수 없어요. 다른 사진을 올려 주세요.")
+                form.add_error("photo", "이 사진으로는 캐릭터를 만들 수 없어요. 다른 사진을 올려 주세요.")
             else:
                 with transaction.atomic():
                     # 동시에 두 번 눌러도 크레딧이 음수가 되지 않게 잠그고 다시 확인
@@ -42,7 +42,8 @@ def create(request):
                         tone=form.cleaned_data["tone"],
                         is_main=is_first,                       # 첫 캐릭터는 자동으로 대표
                     )
-                    character.image.save(f"dot_{request.user.id}.png", ContentFile(png), save=False)
+                    for pose, png in poses.items():           # 기본 + (있으면) 아하·신남·생각 중
+                        character.pose_field(pose).save(f"{pose}_{request.user.id}.png", ContentFile(png), save=False)
                     character.save()
                     profile.credits -= 1
                     profile.save()
@@ -80,7 +81,7 @@ def set_main(request, pk):
 def delete(request, pk):
     character = get_object_or_404(Character, pk=pk, user=request.user)
     was_main = character.is_main
-    character.image.delete(save=False)          # 이미지 파일도 같이 삭제
+    character.delete_images()                   # 포즈 그림 파일도 같이 삭제
     character.delete()
     if was_main:                                # 대표를 지웠으면 가장 최근 캐릭터를 대표로
         next_one = request.user.characters.order_by("-created_at").first()

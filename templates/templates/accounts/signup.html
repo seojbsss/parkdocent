@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>회원가입</h2>
+<p>가입하면 내 사진으로 캐릭터를 만들 수 있는 크레딧 3개를 드려요.</p>
+<form method="post" class="card">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">가입하기</button>
+</form>
+<p>이미 계정이 있나요? <a href="{% url 'accounts:login' %}">로그인</a></p>
+{% endblock %}

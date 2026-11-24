@@ -13,27 +13,44 @@
   grid   : 도트 칸 수 (24=굵은 도트, 32=기본, 48=세밀)
   colors : 색 개수 (8~24)
 """
+import os
 from io import BytesIO
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
-try:                                    # 배경 제거 (선택). pip install rembg — 처음 실행 때 모델 다운로드
-    from rembg import remove as _remove_bg
-except Exception:                       # 설치 안 돼 있으면 원형 마스크로 대체
-    _remove_bg = None
+_remove_bg = None
+_rembg_checked = False
+
+
+def _get_remove_bg():
+    """배경 제거(선택, pip install "rembg[cpu]")는 필요할 때 한 번만 불러와요.
+    모델은 .env 의 REMBG_MODEL 로 바꿀 수 있어요 (기본 u2net / 예: isnet-general-use, u2net_human_seg).
+    없거나 고장 나도 서버는 안 멈추고 원형 마스크로 대체해요."""
+    global _remove_bg, _rembg_checked
+    if not _rembg_checked:
+        _rembg_checked = True
+        try:
+            from rembg import new_session, remove
+            session = new_session(os.getenv("REMBG_MODEL", "u2net"))
+            _remove_bg = lambda img: remove(img, session=session)
+        except (Exception, SystemExit) as e:   # rembg 는 onnxruntime 이 없으면 SystemExit 을 던져요
+            print(f"[도트화] 배경 제거 사용 안 함: {e}")
+            _remove_bg = None
+    return _remove_bg
 
 OUTLINE_COLOR = (40, 32, 48, 255)
 
 
 def _subject_mask(img_rgba, size):
     """배경 제거 결과의 알파, 또는 원형 마스크."""
-    if _remove_bg is not None:
+    remove_bg = _get_remove_bg()
+    if remove_bg is not None:
         try:
-            cut = _remove_bg(img_rgba)
+            cut = remove_bg(img_rgba)
             if isinstance(cut, Image.Image):
                 return cut.getchannel("A")
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"[도트화] 배경 제거 실패 → 원형으로 대체: {e}")
     mask = Image.new("L", (size, size), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
     return mask
