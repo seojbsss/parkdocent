@@ -21,6 +21,11 @@
   const api = chat.dataset.api;
 
   const WAIT_TEXT = "기다리는 중... zzz";
+  // 캐릭터 그림이 원래 바라보는 방향. 걸어가는 쪽을 보도록 반대쪽으로 갈 때만 좌우로 뒤집어요.
+  // (그림이 오른쪽을 보고 있으면 "right" 로 바꾸면 돼요)
+  const IMAGE_FACES = "left";
+  // 이 포즈일 땐 멈춰 서서 원래 방향으로 (느낌표·물음표 글자가 거꾸로 보이지 않게)
+  const STILL_POSES = ["aha", "think"];
   const IDLE_MS = 12000;            // 이만큼 아무것도 안 하면 zzz
   let answers = {};
   let started = false;
@@ -69,16 +74,20 @@
     if (!chat.hidden) idleTimer = setTimeout(sleep, IDLE_MS);
   }
 
-  // ── 챗봇이 열려 있을 때만 화면 아래를 왔다 갔다 (zzz 중엔 멈춤) ──
+  // ── 챗봇이 열려 있을 때만 화면 아래를 왔다 갔다 (zzz·아하!·생각 중엔 멈춤) ──
   let x = 16, dir = 1;
   function walk() {
-    if (!chat.hidden && !sleeping) {
+    const still = sleeping || STILL_POSES.includes(buddy.dataset.pose);
+    if (!chat.hidden && !still) {
       const chatLeft = chat.getBoundingClientRect().left;
       const max = Math.max(16, chatLeft - buddy.offsetWidth - 16);   // 챗봇 창 왼쪽까지만
       x += dir * 0.8;
       if (x > max || x < 16) { dir *= -1; x = Math.min(Math.max(x, 16), max); }
       buddy.style.left = x + "px";
-      body.classList.toggle("flip", dir < 0);
+      const goingRight = dir > 0;
+      body.classList.toggle("flip", IMAGE_FACES === "left" ? goingRight : !goingRight);   // 가는 쪽 바라보기
+    } else {
+      body.classList.remove("flip");          // 멈춰 있을 땐 원래 방향
     }
     requestAnimationFrame(walk);
   }
