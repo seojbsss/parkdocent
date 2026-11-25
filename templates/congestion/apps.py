@@ -1,7 +1,0 @@
-from django.apps import AppConfig
-
-
-class CongestionConfig(AppConfig):
-    default_auto_field = "django.db.models.BigAutoField"
-    name = "congestion"
-    verbose_name = "혼잡도"

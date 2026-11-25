@@ -13,6 +13,7 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-only-insecure-key-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "True") == "True"
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if h.strip()]
+CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -84,6 +85,10 @@ STATIC_ROOT = BASE_DIR / "staticfiles"   # 배포 때 collectstatic 결과
 # 사용자가 올린 사진
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# 캐릭터 생성기(현수 님 PC 워커) 인증 토큰 — 워커의 WORKER_TOKEN 과 같은 값
+# 개발 중(DEBUG)에 .env 에 없으면 "dev-worker-token" 으로 동작 (fake_worker 테스트용)
+CHARACTER_WORKER_TOKEN = os.getenv("CHARACTER_WORKER_TOKEN") or ("dev-worker-token" if DEBUG else "")
 
 # 로그인 · 로그아웃 후 이동할 곳
 LOGIN_URL = "accounts:login"

@@ -1,6 +1,0 @@
-zone,weekday,hour,holiday,event_scale,rain,crowd_index,parking_index,factors
-KSPO DOME 주변,5,18,0,2,0,92,97,"대형 공연,주말"
-KSPO DOME 주변,5,10,0,2,0,35,30,주말
-KSPO DOME 주변,1,18,0,0,0,28,22,
-북문 러닝코스,5,9,0,0,0,30,18,주말
-북문 러닝코스,5,15,0,0,1,22,15,"주말,비"
