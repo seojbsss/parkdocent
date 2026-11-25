@@ -1,21 +1,29 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.files.base import ContentFile
 from django.db import transaction
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from accounts.models import get_profile
 
 from .forms import CharacterForm
-from .models import Character
-from .maker import make_character
+from .models import Character, CharacterJob
+from .worker_api import generator_online
 
 
 @login_required
 def create(request):
-    """사진 업로드 → 캐릭터 포즈 그림(현수 님 생성기 4장, 실패 시 도트화 1장) → 저장 → 크레딧 1 차감. 원본 사진은 저장하지 않아요."""
+    """사진 업로드 → CharacterJob(주문서) 만들기 → '만드는 중' 화면으로.
+    그림은 현수 님 PC 워커가 만들어 올려주고, 그때 크레딧이 1 차감돼요 (실패하면 안 깎여요).
+    원본 사진은 임시 보관했다가 끝나는 즉시 지워요."""
     profile = get_profile(request.user)
+
+    # 이미 만드는 중인 캐릭터가 있으면 그 화면으로 (한 번에 하나씩)
+    active = request.user.character_jobs.filter(status__in=["pending", "running"]).first()
+    if active:
+        return redirect("characters:job", job_id=active.pk)
 
     if request.method == "POST":
         if profile.credits <= 0:
@@ -24,35 +32,46 @@ def create(request):
 
         form = CharacterForm(request.POST, request.FILES)      # 사진은 request.FILES 로 들어와요
         if form.is_valid():
-            try:
-                poses, _source = make_character(form.cleaned_data["photo"])
-            except Exception:
-                form.add_error("photo", "이 사진으로는 캐릭터를 만들 수 없어요. 다른 사진을 올려 주세요.")
-            else:
-                with transaction.atomic():
-                    # 동시에 두 번 눌러도 크레딧이 음수가 되지 않게 잠그고 다시 확인
-                    profile = type(profile).objects.select_for_update().get(pk=profile.pk)
-                    if profile.credits <= 0:
-                        messages.error(request, "크레딧이 부족해요!")
-                        return redirect("characters:list")
-                    is_first = not request.user.characters.exists()
-                    character = Character(
-                        user=request.user,
-                        nickname=form.cleaned_data["nickname"],
-                        tone=form.cleaned_data["tone"],
-                        is_main=is_first,                       # 첫 캐릭터는 자동으로 대표
-                    )
-                    for pose, png in poses.items():           # 기본 + (있으면) 아하·신남·생각 중
-                        character.pose_field(pose).save(f"{pose}_{request.user.id}.png", ContentFile(png), save=False)
-                    character.save()
-                    profile.credits -= 1
-                    profile.save()
-                messages.success(request, f"'{character.nickname}' 캐릭터가 만들어졌어요! (남은 크레딧 {profile.credits}개)")
-                return redirect("characters:list")
+            job = CharacterJob.objects.create(
+                user=request.user,
+                nickname=form.cleaned_data["nickname"],
+                tone=form.cleaned_data["tone"],
+                photo=form.cleaned_data["photo"],
+            )
+            return redirect("characters:job", job_id=job.pk)
     else:
         form = CharacterForm()
 
-    return render(request, "characters/create.html", {"form": form, "credits": profile.credits})
+    return render(request, "characters/create.html", {
+        "form": form,
+        "credits": profile.credits,
+        "generator_online": generator_online(),
+    })
+
+
+@login_required
+def job_detail(request, job_id):
+    """'캐릭터 만드는 중...' 화면. JS 가 2초마다 job_status 를 물어봐요."""
+    job = get_object_or_404(CharacterJob, pk=job_id, user=request.user)
+    return render(request, "characters/job.html", {"job": job})
+
+
+@login_required
+def job_status(request, job_id):
+    """만드는 중 화면이 2초마다 부르는 주소 → {"status": ..., ...}"""
+    job = get_object_or_404(CharacterJob, pk=job_id, user=request.user)
+    data = {"status": job.status, "status_label": job.get_status_display()}
+    if job.status == "pending":
+        data["ahead"] = CharacterJob.objects.filter(status__in=["pending", "running"],
+                                                    created_at__lt=job.created_at).count()
+        data["generator_online"] = generator_online()
+    elif job.status == "done" and job.character:
+        data["poses"] = job.character.pose_urls()
+        data["next_url"] = reverse("characters:list")
+    elif job.status == "failed":
+        data["message"] = "이 사진으로는 캐릭터를 만들지 못했어요. 다른 사진으로 다시 시도해 주세요. (크레딧은 그대로예요)"
+        data["retry_url"] = reverse("characters:create")
+    return JsonResponse(data)
 
 
 @login_required
