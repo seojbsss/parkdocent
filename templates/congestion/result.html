@@ -3,7 +3,7 @@
 
 {% block content %}
 {% comment %} ─────────────────────────────────────────────────────────────
-   [임시 화면] 백엔드 동작 확인용. 걷는 캐릭터·게이지 디자인은 프론트엔드(장현지)가 교체해요.
+   혼잡도 결과 화면
    넘어오는 값:
      result : crowd_index, parking_index, crowd_level, parking_level, road_level(None 가능), factors,
               main("crowd"/"parking"), main_label, score, level, level_code, message, best_hour,
@@ -13,13 +13,21 @@
      character : 대표 캐릭터 (없으면 None) · 캐릭터 그림은 buddy.poses 사용 (base.html 주석 참고)
    ───────────────────────────────────────────────────────────── {% endcomment %}
 
-<p><a href="{% url 'congestion:index' %}">← 메인으로</a></p>
+<a class="back" href="{% url 'congestion:index' %}">← 메인으로</a>
 
-<h2>{{ visit_date|date:"n월 j일 (D)" }} {{ visit_hour }}시 · {{ zone.name }}</h2>
-{% if result.event %}<p>🎵 이날 {{ result.event.kind }}: {{ result.event.title }}{% if result.event.start_time %} ({{ result.event.start_time|time:"H:i" }} 시작){% endif %}</p>{% endif %}
-{% if result.holiday %}<p>🎌 공휴일</p>{% endif %}
+<header class="page-head">
+  <p class="eyebrow">{{ visit_date|date:"n월 j일 (D)" }} {{ visit_hour }}시</p>
+  <h1>{{ zone.name }}</h1>
+  {% if result.event or result.holiday %}
+  <ul class="tags">
+    {% if result.event %}<li>{{ result.event.kind }} · {{ result.event.title }}{% if result.event.start_time %} ({{ result.event.start_time|time:"H:i" }} 시작){% endif %}</li>{% endif %}
+    {% if result.holiday %}<li>공휴일</li>{% endif %}
+  </ul>
+  {% endif %}
+</header>
 
-<div class="stage">
+<div class="stage lv-{{ result.level_code }}">
+  <span class="stage-level">{{ result.level }}</span>
   <div class="walker busy-{{ result.level_code }}">
     <div class="bubble">{{ result.message }}</div>
     <span class="face">
@@ -31,36 +39,46 @@
 </div>
 
 <div class="indexes">
-  <div class="card {% if result.main == 'crowd' %}main{% endif %}">
-    <small>🚶 인파 지수</small>
-    <b class="lv-text-{% if result.crowd_level == '여유' %}easy{% elif result.crowd_level == '보통' %}normal{% else %}busy{% endif %}">{{ result.crowd_index }}</b>
-    <span>{{ result.crowd_level }}</span>
+  <div class="index {% if result.main == 'crowd' %}main{% endif %} lv-{% if result.crowd_level == '여유' %}easy{% elif result.crowd_level == '보통' %}normal{% else %}busy{% endif %}">
+    <span class="index-label">인파 지수{% if result.main == 'crowd' %}<em>대표</em>{% endif %}</span>
+    <b class="index-num">{{ result.crowd_index }}</b>
+    <div class="meter"><i style="width: {{ result.crowd_index }}%"></i></div>
+    <span class="index-level">{{ result.crowd_level }}</span>
   </div>
-  <div class="card {% if result.main == 'parking' %}main{% endif %}">
-    <small>🚗 주차 지수</small>
-    <b class="lv-text-{% if result.parking_level == '여유' %}easy{% elif result.parking_level == '보통' %}normal{% else %}busy{% endif %}">{{ result.parking_index }}</b>
-    <span>{{ result.parking_level }}</span>
+  <div class="index {% if result.main == 'parking' %}main{% endif %} lv-{% if result.parking_level == '여유' %}easy{% elif result.parking_level == '보통' %}normal{% else %}busy{% endif %}">
+    <span class="index-label">주차 지수{% if result.main == 'parking' %}<em>대표</em>{% endif %}</span>
+    <b class="index-num">{{ result.parking_index }}</b>
+    <div class="meter"><i style="width: {{ result.parking_index }}%"></i></div>
+    <span class="index-level">{{ result.parking_level }}</span>
   </div>
-  <div class="card">
-    <small>🛣️ 도로</small>
-    {% if result.road_level %}<b>{{ result.road_level }}</b>{% else %}<span>당일 실시간 연동 예정</span>{% endif %}
+  <div class="index">
+    <span class="index-label">도로</span>
+    {% if result.road_level %}<b class="index-num">{{ result.road_level }}</b>{% else %}<span class="index-soon">당일 실시간<br>연동 예정</span>{% endif %}
   </div>
 </div>
 
-<div class="card">
-  <p>{{ result.main_label }} 기준 가장 한산한 시간: <b>{{ result.best_hour }}시</b></p>
-  {% if result.factors %}<p>주요 요인: {{ result.factors|join:", " }}</p>{% endif %}
-  {% if hints %}
-    <ul>{% for h in hints %}<li>{{ h }}</li>{% endfor %}</ul>
+<section class="card">
+  <div class="best">
+    <span>{{ result.main_label }} 기준 가장 한산한 시간</span>
+    <b>{{ result.best_hour }}시</b>
+  </div>
+  {% if result.factors %}
+    <p class="factors"><span>주요 요인</span>{% for f in result.factors %}<i>{{ f }}</i>{% endfor %}</p>
   {% endif %}
-</div>
+  {% if hints %}
+    <ul class="hints">{% for h in hints %}<li>{{ h }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
 
-<canvas id="chart" height="120"></canvas>
+<section class="card">
+  <h2 class="card-title">시간대별 혼잡도</h2>
+  <canvas id="chart" height="120"></canvas>
+</section>
 {{ result.hours|json_script:"hours" }}
 {{ result.hourly_crowd|json_script:"hourly-crowd" }}
 {{ result.hourly_parking|json_script:"hourly-parking" }}
 
-<details class="card">
+<details class="card about">
   <summary>이 결과는 어떤 데이터로 계산했나요?</summary>
   <p>한국체육산업개발 '올림픽공원 차량입출차·공연·날씨 연계 데이터'(2025)로 요일·시간대·공휴일·공연 규모·강수를
      변수로 한 통계 모델(일반화선형모형)을 만들고, 예측값을 같은 구역·시간대의 2025년 분포와 비교해 0~100 지수로 바꿨어요.</p>
@@ -73,16 +91,27 @@
   const hours = JSON.parse(document.getElementById("hours").textContent);
   const crowd = JSON.parse(document.getElementById("hourly-crowd").textContent);
   const parking = JSON.parse(document.getElementById("hourly-parking").textContent);
+  Chart.defaults.font.family = '"NanumSquareRound", sans-serif';
+  Chart.defaults.color = "rgba(10, 42, 112, .6)";
   new Chart(document.getElementById("chart"), {
     type: "line",
     data: {
       labels: hours.map(h => h + "시"),
       datasets: [
-        { label: "인파 지수", data: crowd, tension: 0.3 },
-        { label: "주차 지수", data: parking, tension: 0.3 }
+        { label: "인파 지수", data: crowd, tension: 0.35, borderColor: "#1B99C4", backgroundColor: "#1B99C4",
+          borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5 },
+        { label: "주차 지수", data: parking, tension: 0.35, borderColor: "#FF7F00", backgroundColor: "#FF7F00",
+          borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 5 }
       ]
     },
-    options: { scales: { y: { min: 0, max: 100 } } }
+    options: {
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { align: "end", labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: "circle" } } },
+      scales: {
+        y: { min: 0, max: 100, ticks: { stepSize: 20 }, grid: { color: "rgba(10, 42, 112, .07)" }, border: { display: false } },
+        x: { grid: { display: false }, border: { color: "rgba(10, 42, 112, .15)" } }
+      }
+    }
   });
 </script>
 {% endblock %}
