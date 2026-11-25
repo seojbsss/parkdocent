@@ -47,7 +47,7 @@
      동작은 static/js/buddy.js — 아래 id 들은 JS 가 찾으니 바꾸지 마세요. {% endcomment %}
   {{ buddy.poses|json_script:"buddy-poses" }}
   <div class="buddy" id="buddy">
-    <div class="buddy-bubble" id="buddy-bubble">{{ buddy.name }}에게 물어보세요!</div>
+    <div class="buddy-bubble" id="buddy-bubble">궁금한 거 있으면 나를 눌러 봐!</div>
     <button type="button" class="buddy-body" id="buddy-body" title="{{ buddy.name }}에게 물어보기">
       <img id="buddy-img" src="{{ buddy.image }}" alt="{{ buddy.name }}">
     </button>

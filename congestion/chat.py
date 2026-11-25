@@ -24,7 +24,7 @@ AI 없이 규칙으로 동작해요. 브라우저(static/js/buddy.js)가 지금�
         "bubble":   "캐릭터 머리 위 말풍선에 띄울 한 문장",
     }
 포즈 규칙: 질문 = 기본, 처음 인사·캐릭터 설정 = 신남, 못 알아들음 = 생각 중(물음표),
-          답을 고를 때마다 = 아하!("아하! 내일, 알겠어요!"), 공연·공휴일인 날 = 아하!,
+          답을 고를 때마다 = 아하!("아하! 내일, 알겠어!"), 공연·공휴일인 날 = 아하!,
           혼잡도 답: 여유 = 신남 / 보통 = 기본 / 혼잡 = 아하!(느낌표, 주의)
           → reply() 가 "bubbles" 에 차례대로 담아 줘요
           (입력 기다리는 중 "zzz"·서버 계산 중 포즈는 static/js/buddy.js 가 정해요)
@@ -44,15 +44,15 @@ TRANSPORT_OPTIONS = [("walk", "🚶 걸어서·대중교통"), ("car", "🚗 자
 # 말투별 질문 문장
 QUESTIONS = {
     "다정": {
-        "hello": "안녕하세요! 저는 {name}{iyeyo}. 언제, 어디로 가세요? 혼잡도를 알려 드릴게요 😊",
-        "date": "언제 가실 거예요?",
-        "hour": "몇 시쯤 가세요?",
-        "zone": "어디로 가세요?",
-        "activity": "무엇을 하고 싶으세요? 딱 맞는 곳을 골라 드릴게요.",
-        "transport": "어떻게 오세요?",
-        "again": "더 궁금한 게 있으면 골라 주세요!",
-        "unknown": "음, 잘 못 알아들었어요. 아래에서 골라 주세요!",
-        "character": "제 모습을 바꾸고 싶으세요? 사진을 올리면 제가 그 모습으로 바뀌어요!",
+        "hello": "안녕! 나는 {name}{iyeyo} 😊 언제, 어디 갈 거야? 혼잡도 알려 줄게!",
+        "date": "언제 갈 거야?",
+        "hour": "몇 시쯤 갈 거야?",
+        "zone": "어디로 갈 거야?",
+        "activity": "뭐 하고 싶어? 딱 맞는 곳 골라 줄게!",
+        "transport": "뭐 타고 올 거야?",
+        "again": "또 궁금한 거 있으면 골라 줘!",
+        "unknown": "음, 잘 못 알아들었어 🥲 아래에서 골라 줄래?",
+        "character": "내 모습 바꾸고 싶어? 사진 올려 주면 그 모습으로 변신할게!",
     },
     "씩씩": {
         "hello": "안녕! 나는 {name}! 언제, 어디로 가? 혼잡도 바로 알려 줄게!",
@@ -99,9 +99,9 @@ def _q(tone, key, **kw):
 
 
 def _iyeyo(name):
-    """'공원이' → '예요', '도도' → '예요', '정빈' → '이에요'"""
+    """반말 '~야/~이야': '공원이' → '야', '도도' → '야', '정빈' → '이야'"""
     code = ord(name[-1]) - 0xAC00 if name else -1
-    return "이에요" if 0 <= code <= 11171 and code % 28 else "예요"
+    return "이야" if 0 <= code <= 11171 and code % 28 else "야"
 
 
 def _date_label(d, today):
@@ -270,8 +270,8 @@ def _reply(answers, zones, name="공원이", tone="다정", text="", today=None,
         return _ask(messages, _q(tone, "transport"), options, answers, mood)
 
     if zone is None:
-        return _ask(messages, "아직 구역 데이터가 없어요. 관리자에게 load_zones 실행을 부탁해 주세요.", [], answers,
-                    ("think", "구역 데이터가 없어요…"))
+        return _ask(messages, "아직 구역 데이터가 없어. 관리자한테 load_zones 실행 부탁해 줘!", [], answers,
+                    ("think", "구역 데이터가 없어…"))
 
     # 4) 다 모였으면 → 혼잡도 알려주기
     return _answer(messages, answers, zone, visit_date, today, tone, hints_for, result_url, weather)
@@ -299,16 +299,16 @@ def _answer(messages, answers, zone, visit_date, today, tone, hints_for, result_
     activity = answers.get("activity", "")
     when = f"{_date_label(visit_date, today)} {hour}시"
     if activity:
-        messages.append(f"'{INTEREST_LABELS[activity]}'에 딱 맞는 곳은 {zone.name}! {when} 혼잡도를 알려 드릴게요.")
+        messages.append(f"'{INTEREST_LABELS[activity]}'에 딱 맞는 곳은 {zone.name}! {when} 혼잡도 알려 줄게.")
     else:
-        messages.append(f"{when} {zone.name} 혼잡도예요.")
+        messages.append(f"{when} {zone.name} 혼잡도야!")
 
     messages.append(r["message"])
     messages.append(f"🚶 인파 지수 {r['crowd_index']}({r['crowd_level']}) · 🚗 주차 지수 {r['parking_index']}({r['parking_level']})")
     if r["event"]:
-        messages.append(f"🎵 이날은 '{r['event'].title}' {josa(r['event'].kind, '이가')} 있어요.")
+        messages.append(f"🎵 이날은 '{r['event'].title}' {josa(r['event'].kind, '이가')} 있어.")
     if r["holiday"]:
-        messages.append("🎌 이날은 공휴일이에요.")
+        messages.append("🎌 이날은 공휴일이야.")
     if weather and visit_date == today:
         messages.append(f"지금 날씨 {weather['summary']} · {weather['tip']}")
 
@@ -329,9 +329,9 @@ def _answer(messages, answers, zone, visit_date, today, tone, hints_for, result_
     pose = {"easy": "happy", "normal": "base", "busy": "aha"}[r["level_code"]]
     pre = []                                     # 결과 전에 먼저 띄울 '아하!' 말풍선
     if r["event"]:
-        pre.append({"pose": "aha", "text": f"아하! 이날은 '{r['event'].title}' {josa(r['event'].kind, '이가')} 있어요!"})
+        pre.append({"pose": "aha", "text": f"아하! 이날은 '{r['event'].title}' {josa(r['event'].kind, '이가')} 있네!"})
     elif r["holiday"]:
-        pre.append({"pose": "aha", "text": "아하! 이날은 공휴일이에요!"})
+        pre.append({"pose": "aha", "text": "아하! 이날은 공휴일이네!"})
     return {"messages": messages, "options": options, "answers": answers, "done": True,
             "level_code": r["level_code"], "pose": pose, "bubble": r["message"], "pre_bubbles": pre}
 
@@ -339,7 +339,7 @@ def _answer(messages, answers, zone, visit_date, today, tone, hints_for, result_
 # ───────────── 아하! 맞장구 + 말풍선 순서 ─────────────
 
 ACK = {
-    "다정": "아하! {x}, 알겠어요!",
+    "다정": "아하! {x}, 알겠어!",
     "씩씩": "아하! {x}, 오케이!",
     "츤데레": "아하… {x}? 알았어.",
 }
@@ -370,7 +370,7 @@ def reply(answers, zones, name="공원이", tone="다정", text="", new_keys=(),
     """챗봇 한 턴. _reply() 결과에 캐릭터 말풍선 순서(bubbles)를 붙여요.
 
     new_keys : 방금 버튼으로 고른 답의 이름들 (예: ["date"]) — 글자로 입력해서 알아들은 건 자동으로 찾아요
-    bubbles  : [{"pose": "aha", "text": "아하! 내일, 알겠어요!"}, {"pose": "base", "text": "몇 시쯤 가세요?"}]
+    bubbles  : [{"pose": "aha", "text": "아하! 내일, 알겠어!"}, {"pose": "base", "text": "몇 시쯤 갈 거야?"}]
                → static/js/buddy.js 가 차례로 보여주고 마지막 것을 남겨 둬요
     """
     today = today or date.today()

@@ -1,7 +1,7 @@
 // 캐릭터 + 제한형 챗봇
 // · 처음엔 왼쪽 아래에 가만히 서 있어요. 누르거나 챗봇을 열면 돌아다니기 시작해요.
 // · 서버(congestion/chat.py)가 다음 질문·버튼·말풍선 순서(bubbles: [{pose, text}, …])를 정해 주고, 여기서는 그리기만 해요.
-//   예) 답을 고르면 "아하! 내일, 알겠어요!"(아하 포즈) → 1.6초 뒤 "몇 시쯤 가세요?"(기본 포즈)
+//   예) 답을 고르면 "아하! 내일, 알겠어!"(아하 포즈) → 1.6초 뒤 "몇 시쯤 갈 거야?"(기본 포즈)
 // · 포즈 4가지: base(기본) / aha(아하!) / happy(신남) / think(생각 중)
 // · 입력 중이거나 한동안 아무것도 안 하면 "기다리는 중... zzz", 서버에 묻는 동안은 생각 중 포즈
 // 모은 답(answers)은 이 화면에서만 기억해요 (새로고침하면 처음부터).
@@ -20,7 +20,7 @@
   const input = document.getElementById("chat-text");
   const api = chat.dataset.api;
 
-  const WAIT_TEXT = "기다리는 중... zzz";
+  const WAIT_TEXT = "기다리는 중이야... zzz";
   // 캐릭터 그림이 원래 바라보는 방향. 걸어가는 쪽을 보도록 반대쪽으로 갈 때만 좌우로 뒤집어요.
   // (그림이 오른쪽을 보고 있으면 "right" 로 바꾸면 돼요)
   const IMAGE_FACES = "left";
@@ -160,9 +160,9 @@
       drawOptions(data.options || []);
       play(data.bubbles || [{ pose: data.pose, text: data.bubble || data.messages[data.messages.length - 1] }]);
     } catch (e) {
-      bubble("앗, 연결이 잠깐 끊겼어요. 다시 눌러 주세요!", "bot");
+      bubble("앗, 연결이 잠깐 끊겼어. 다시 눌러 줄래?", "bot");
       drawOptions([{ label: "다시 시도", set: {} }]);
-      say("앗, 연결이 끊겼어요…", "think");
+      say("앗, 연결이 끊겼어…", "think");
     }
   }
 
@@ -170,7 +170,7 @@
   function open() {
     chat.hidden = false;
     document.body.classList.add("chat-open");
-    if (!started) { started = true; send(); } else { say("다시 왔네요! 뭐든 골라 주세요.", "happy"); }
+    if (!started) { started = true; send(); } else { say("다시 왔구나! 뭐든 골라 봐!", "happy"); }
   }
   function close() {
     chat.hidden = true;
@@ -180,7 +180,7 @@
     sleeping = false;
     buddy.classList.remove("sleepy");
     x = 16; buddy.style.left = x + "px"; body.classList.remove("flip");   // 제자리로
-    say("궁금하면 또 불러 주세요!", "base");
+    say("궁금하면 또 불러 줘!", "base");
   }
   body.addEventListener("click", () => (chat.hidden ? open() : close()));
   document.getElementById("chat-close").addEventListener("click", close);
