@@ -112,9 +112,9 @@ def will_rain(d):
 
 
 def get_road_level(zone, d, hour):
-    """[TODO · 선택] 서울시 TOPIS 통행속도 → 원활(25km/h↑)/서행(15~25)/정체(15↓).
-    실시간 값이라 '오늘 지금'만 가능. 미연동이면 None."""
-    return None
+    """서울 실시간 도시데이터 → 구역 근처 도로 원활/서행/정체 ('오늘 지금'만, 아니면 None). congestion/road.py"""
+    from .road import road_level_for
+    return road_level_for(zone, d, hour)
 
 
 # ───────────── 예측표 조회 ─────────────
