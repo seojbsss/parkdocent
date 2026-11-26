@@ -56,8 +56,8 @@
     <div class="index road lv-{% if road_text == '원활' %}easy{% elif road_text == '서행' %}normal{% else %}busy{% endif %}">
       <span class="index-label">도로</span>
       <b class="index-num">{{ road }}</b>
-      <span class="index-level">{{ road.speed }}km/h</span>
-      <span class="index-meta">{{ road.road }} · {{ road.time }} 기준</span>
+      {% if road.speed is not None %}<span class="index-level">{{ road.speed }}km/h</span>{% endif %}
+      <span class="index-meta">{{ road.road }}{% if road.time %} · {{ road.time }} 기준{% endif %}</span>
     </div>
     {% endwith %}
   {% endif %}
