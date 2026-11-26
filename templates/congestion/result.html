@@ -5,7 +5,7 @@
 {% comment %} ─────────────────────────────────────────────────────────────
    혼잡도 결과 화면
    넘어오는 값:
-     result : crowd_index, parking_index, crowd_level, parking_level, road_level(None 가능), factors,
+     result : crowd_index, parking_index, crowd_level, parking_level, road_level(None 가능 · 있으면 .road .speed .time), factors,
               main("crowd"/"parking"), main_label, score, level, level_code, message, best_hour,
               hours, hourly(대표 지수), hourly_crowd, hourly_parking, event, event_scale, holiday, rain
      zone, visit_date, visit_hour, transport("walk"/"car"),
@@ -38,7 +38,7 @@
   </div>
 </div>
 
-<div class="indexes">
+<div class="indexes {% if result.road_level %}with-road{% endif %}">
   <div class="index {% if result.main == 'crowd' %}main{% endif %} lv-{% if result.crowd_level == '여유' %}easy{% elif result.crowd_level == '보통' %}normal{% else %}busy{% endif %}">
     <span class="index-label">인파 지수{% if result.main == 'crowd' %}<em>대표</em>{% endif %}</span>
     <b class="index-num">{{ result.crowd_index }}</b>
@@ -51,10 +51,16 @@
     <div class="meter"><i style="width: {{ result.parking_index }}%"></i></div>
     <span class="index-level">{{ result.parking_level }}</span>
   </div>
-  <div class="index">
-    <span class="index-label">도로</span>
-    {% if result.road_level %}<b class="index-num">{{ result.road_level }}</b>{% else %}<span class="index-soon">당일 실시간<br>연동 예정</span>{% endif %}
-  </div>
+  {% if result.road_level %}
+    {% with road=result.road_level road_text=result.road_level|stringformat:"s" %}
+    <div class="index road lv-{% if road_text == '원활' %}easy{% elif road_text == '서행' %}normal{% else %}busy{% endif %}">
+      <span class="index-label">도로</span>
+      <b class="index-num">{{ road }}</b>
+      {% if road.speed is not None %}<span class="index-level">{{ road.speed }}km/h</span>{% endif %}
+      <span class="index-meta">{{ road.road }}{% if road.time %} · {{ road.time }} 기준{% endif %}</span>
+    </div>
+    {% endwith %}
+  {% endif %}
 </div>
 
 <section class="card">
