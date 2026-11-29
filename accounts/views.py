@@ -1,6 +1,8 @@
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
+from django.db.models import FileField
 from django.shortcuts import redirect, render
 
 from .forms import ProfileForm, SignupForm
@@ -45,3 +47,29 @@ def profile_edit(request):
     else:
         form = ProfileForm(instance=profile)
     return render(request, "accounts/profile.html", {"form": form, "profile": profile})
+
+
+def _delete_files(obj):
+    """모델에 붙은 이미지·파일을 디스크에서 지워요."""
+    for f in obj._meta.get_fields():
+        if isinstance(f, FileField):
+            file = getattr(obj, f.name)
+            if file:
+                file.delete(save=False)
+
+
+@login_required
+def delete_account(request):
+    """비밀번호 확인 → 캐릭터 이미지 파일 삭제 → 계정 삭제(Profile·캐릭터는 CASCADE로 같이 삭제)"""
+    error = ""
+    if request.method == "POST":
+        if request.user.check_password(request.POST.get("password", "")):
+            user = request.user
+            for obj in list(user.characters.all()) + list(user.character_jobs.all()):
+                _delete_files(obj)
+            logout(request)
+            user.delete()
+            messages.success(request, "탈퇴가 완료됐어요. 그동안 고마웠어요!")
+            return redirect("/")
+        error = "비밀번호가 맞지 않아요."
+    return render(request, "accounts/delete.html", {"error": error})

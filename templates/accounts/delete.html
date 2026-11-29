@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}회원 탈퇴 · 나들예보{% endblock %}
+{% block content %}
+<style>
+  .bye-card { max-width: 420px; margin: 48px auto; background: #fff; border-radius: 20px;
+              box-shadow: 0 6px 24px rgba(0,0,0,.08); padding: 32px 28px; text-align: center; }
+  .bye-emoji { font-size: 44px; line-height: 1; }
+  .bye-card h2 { margin: 12px 0 6px; font-size: 22px; }
+  .bye-sub { color: #777; font-size: 14px; margin: 0 0 20px; }
+  .bye-warn { background: #fff4f2; border: 1px solid #ffd6cf; border-radius: 12px;
+              padding: 14px 16px; text-align: left; font-size: 13px; color: #a33; margin-bottom: 20px; }
+  .bye-warn ul { margin: 6px 0 0; padding-left: 18px; }
+  .bye-card label { display: block; text-align: left; font-size: 13px; color: #555; margin-bottom: 6px; }
+  .bye-card input[type=password] { width: 100%; box-sizing: border-box; padding: 12px 14px;
+              border: 1px solid #ddd; border-radius: 10px; font-size: 15px; }
+  .bye-card input[type=password]:focus { outline: none; border-color: #e5533d; }
+  .bye-error { color: #d33; font-size: 13px; text-align: left; margin: 8px 0 0; }
+  .bye-btns { display: flex; gap: 10px; margin-top: 22px; }
+  .bye-btns a, .bye-btns button { flex: 1; padding: 12px 0; border-radius: 10px; font-size: 15px;
+              font-weight: 600; text-decoration: none; cursor: pointer; border: none; }
+  .bye-cancel { background: #f1f1f1; color: #444; }
+  .bye-delete { background: #e5533d; color: #fff; }
+  .bye-delete:hover { background: #cf4330; }
+</style>
+
+<div class="bye-card">
+  <div class="bye-emoji">🥲</div>
+  <h2>정말 떠나시나요?</h2>
+  <p class="bye-sub">탈퇴하면 되돌릴 수 없어요.</p>
+
+  <div class="bye-warn">
+    <b>아래 정보가 모두 삭제돼요</b>
+    <ul>
+      <li>계정과 내 정보 (이동수단, 관심 운동 등)</li>
+      <li>내가 만든 캐릭터와 이미지</li>
+    </ul>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+    <label for="pw">비밀번호를 입력해 주세요</label>
+    <input type="password" id="pw" name="password" required autofocus>
+    {% if error %}<p class="bye-error">{{ error }}</p>{% endif %}
+    <div class="bye-btns">
+      <a href="{% url 'accounts:profile' %}" class="bye-cancel">취소</a>
+      <button type="submit" class="bye-delete">탈퇴하기</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
