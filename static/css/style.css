@@ -433,3 +433,12 @@ label.chip:hover { background: #fff; color: var(--sky); }
   .walker, .face img, .chat-open .buddy-body img, .buddy.sleepy .buddy-body img { animation: none; }
   .rec, .zone { transition: none; }
 }
+
+small.chat-notice {
+  display: block;
+  font-size: 11px !important;
+  color: #999;
+  text-align: center;
+  margin: 6px 0 2px;
+  line-height: 1.4;
+}
