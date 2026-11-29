@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 
 {% block content %}
-{# [임시 화면] 프론트엔드(장현지)가 디자인 교체. 넘어오는 값: job(nickname, status)
+{% comment %}
+  [임시 화면] 프론트엔드(장현지)가 디자인 교체. 넘어오는 값: job(nickname, status)
    2초마다 {% url 'characters:job_status' job.pk %} 를 불러서 상태를 바꿔 보여줘요.
-   status: pending(대기) → running(만드는 중) → done(완료, poses·next_url) / failed(실패, message·retry_url) #}
+   status: pending(대기) → running(만드는 중) → done(완료, poses·next_url) / failed(실패, message·retry_url)
+{% endcomment %}
 <h2>'{{ job.nickname }}' 캐릭터 만드는 중</h2>
 <div class="card" id="job-box">
   <p id="job-msg">잠시만 기다려 주세요...</p>
