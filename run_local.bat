@@ -22,6 +22,7 @@ echo [3/4] 데이터 넣기 (구역 - 예측표 - 공연 - 공휴일)
 python manage.py load_zones
 python manage.py load_stats
 python manage.py load_events
+python manage.py load_facilities data/facilities.csv
 python manage.py load_holidays 2026 --months 11 12
 echo     공휴일에서 키 에러가 나도 나머지는 들어갔어요.
 echo [4/4] 서버 켜기: http://127.0.0.1:%PORT%
