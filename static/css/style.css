@@ -296,6 +296,17 @@ details.about p { margin-top: 12px; font-size: .9rem; color: var(--ink-2); }
 #id_interests label:hover { border-color: var(--sky); }
 #id_interests label:has(input:checked) { border-color: var(--blue); background: var(--blue); color: #fff; }
 #id_interests input { position: absolute; opacity: 0; pointer-events: none; }
+/* 필수 항목 표시 · 개인정보 안내 (회원가입) */
+.form label.required::after { content: " *"; color: var(--orange); }
+.required-note { font-size: .8rem; color: var(--ink-3); }
+.required-note span { color: var(--orange); font-weight: 800; }
+.consent { margin: -6px 0 18px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--blue-05); font-size: .8rem; color: var(--ink-2); }
+.consent ul { padding-left: 18px; margin: 6px 0 0; }
+.form .pledge { margin-bottom: 18px; padding: 12px 14px; border-left: 4px solid var(--orange); border-radius: var(--radius-sm); background: var(--orange-10); font-size: .88rem; font-weight: 800; }
+.form .pledge p { margin: 0; }
+.form .pledge p + p { margin-top: 10px; }
+.pledge-tag { display: inline-block; margin-bottom: 8px; padding: 1px 8px; border-radius: var(--radius-xs); background: var(--orange); color: #fff; font-size: .75rem; }
+.note-center { text-align: center; }
 .errorlist { list-style: none; padding: 0; margin: 0 0 6px; color: var(--orange); font-size: .85rem; font-weight: 700; }
 .form-foot { text-align: center; margin-top: 18px; font-size: .92rem; color: var(--ink-2); }
 .form-foot a { font-weight: 800; }

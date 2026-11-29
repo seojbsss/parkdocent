@@ -6,11 +6,21 @@
 <div class="narrow">
   <header class="page-head">
     <h1>회원가입</h1>
-    <p class="lead">가입하면 내 사진으로 캐릭터를 만들 수 있는 <b>크레딧 3개</b>를 드려요.</p>
+    <p class="lead">가입하면 내가 원하는 사진으로 캐릭터를 만들 수 있는 <b>크레딧 3개</b>를 드려요.</p>
   </header>
   <form method="post" class="card form">
     {% csrf_token %}
+    <p class="required-note"><span>*</span> 표시는 필수 항목이에요.</p>
     {{ form.as_p }}
+    <div class="consent">
+      <b>개인정보 수집·이용 안내</b>
+      <ul>
+        <li>수집 항목: (필수) 아이디, 비밀번호, 이동수단 / (선택) 연령대, 관심 운동·방문 목적, 자주 가는 곳, 한산한 곳 선호</li>
+        <li>이용 목적: 회원 식별과 로그인, 맞춤 추천과 혼잡도 안내</li>
+        <li>보유 기간: 회원 탈퇴(삭제 요청) 또는 서비스 종료 시까지</li>
+        <li>동의를 거부할 수 있으며, 거부하면 회원가입을 할 수 없어요.</li>
+      </ul>
+    </div>
     <button type="submit" class="btn btn-block">가입하기</button>
   </form>
   <p class="form-foot">이미 계정이 있나요? <a href="{% url 'accounts:login' %}">로그인</a></p>

@@ -22,7 +22,7 @@
       </div>
       <div class="char-info">
         <b>{{ c.nickname }}</b>
-        <span>{{ c.tone }} 말투</span>
+        <span>{% if c.tone == "츤데레" %}새침{% else %}{{ c.tone }}{% endif %} 말투</span>
       </div>
       <div class="char-actions">
         {% if not c.is_main %}

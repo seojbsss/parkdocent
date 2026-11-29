@@ -6,7 +6,7 @@
 <div class="narrow">
   <header class="page-head">
     <h1>내 정보</h1>
-    <p class="lead">연령대와 관심사를 알려 주면 메인 화면에서 나에게 맞는 장소와 시간을 추천해 드려요.</p>
+    <p class="lead">메인 화면에서 나에게 맞는 장소와 시간을 추천해 드려요.</p>
   </header>
   <div class="stat-row">
     <span>남은 캐릭터 크레딧</span>
@@ -15,7 +15,6 @@
   <form method="post" class="card form">
     {% csrf_token %}
     {{ form.as_p }}
-    <p class="note">생년월일이 아닌 연령대만 받아요.</p>
     <button type="submit" class="btn btn-block">저장하기</button>
   </form>
 </div>

@@ -8,11 +8,11 @@
   <a class="back" href="{% url 'characters:list' %}">← 내 캐릭터</a>
   <header class="page-head">
     <h1>내 캐릭터 만들기</h1>
-    <p class="lead">사진 한 장이면 공원을 같이 걸어 다닐 캐릭터가 생겨요. 표정 4가지(기본·아하·신남·생각 중)가 함께 만들어져요.</p>
+    <p class="lead">나들예보를 해 줄 나만의 캐릭터를 만들어 보세요.</p>
   </header>
 
   <div class="stat-row">
-    <span>남은 크레딧 <small>(만들기에 성공하면 1개 사용, 실패하면 그대로)</small></span>
+    <span>남은 크레딧 <small>(캐릭터를 만드는 데 성공하면 1크레딧이 사용돼요.)</small></span>
     <b>{{ credits }}개</b>
   </div>
 
@@ -25,10 +25,26 @@
   {% if credits > 0 %}
   <form method="post" enctype="multipart/form-data" class="card form">  {# enctype 빠뜨리면 사진이 안 올라가요! #}
     {% csrf_token %}
-    {{ form.as_p }}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      {{ field.errors }}
+      {% if field.name == "agree" %}
+      {# 서약 문장 + '확인했습니다.' 체크박스를 한 박스에 #}
+      <div class="pledge">
+        <span class="pledge-tag">중요</span>
+        <p>본인 사진, 반려동물, 직접 그린 그림만 올립니다.<br>(다른 사람·연예인·상업 캐릭터 금지)</p>
+        <p>{{ field.label_tag }} {{ field }}</p>
+      </div>
+      {% else %}
+      <p>
+        {{ field.label_tag }} {{ field }}
+        {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
+      </p>
+      {% endif %}
+    {% endfor %}
     <button type="submit" class="btn btn-accent btn-block">캐릭터 만들기</button>
   </form>
-  <p class="note">올린 원본 사진은 캐릭터를 만드는 데만 쓰고 바로 지워요. 캐릭터 그림만 저장되고, 언제든 지울 수 있어요.</p>
+  <p class="note note-center">올린 원본 사진은 캐릭터를 만드는 데만 쓰고 바로 지워요.<br>캐릭터 그림만 저장되고, 언제든 지울 수 있어요.</p>
   {% else %}
   <div class="empty">
     <p><b>크레딧을 다 썼어요.</b> 이미 만든 캐릭터 중에서 대표를 골라 보세요.</p>
