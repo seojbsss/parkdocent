@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}올팍 · 올림픽공원 혼잡도 도슨트{% endblock %}</title>
+  <title>{% block title %}나들예보 · 올림픽공원 혼잡도 도슨트{% endblock %}</title>
   {% comment %} 글꼴: 나눔스퀘어라운드 (제목은 굵게) {% endcomment %}
   <link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/nanum-square-round.css">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
@@ -12,8 +12,8 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="{% url 'congestion:index' %}" aria-label="올팍 홈">
-        올팍<span class="brand-dot" aria-hidden="true"></span>
+      <a class="brand" href="{% url 'congestion:index' %}" aria-label="나들예보 홈">
+        나들예보<span class="brand-dot" aria-hidden="true"></span>
       </a>
       <nav class="nav">
         {% if user.is_authenticated %}
