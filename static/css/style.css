@@ -200,15 +200,12 @@ button.link:hover { background: none; text-decoration: underline; text-underline
 }
 .zone:hover { text-decoration: none; transform: translateY(-2px); box-shadow: 0 8px 18px -12px rgba(10, 42, 112, .4); }
 .zone-name { font-size: 1rem; line-height: 1.35; }
-.zone-level { display: flex; align-items: baseline; gap: 6px; font-size: .85rem; font-weight: 700; color: var(--ink-3); }
-.zone-level b { font-size: 1.35rem; line-height: 1.2; color: var(--lv, var(--blue)); }
-.zone-best { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
-.zone-best span { font-size: .82rem; font-weight: 700; color: var(--ink-2); padding-bottom: 5px; white-space: nowrap; }
-.zone-best b { font-size: 2.4rem; line-height: 1; color: var(--blue); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.zone-best small { font-size: 1.1rem; margin-left: 2px; }
+.zone-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.zone-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: .82rem; font-weight: 700; color: var(--ink-2); }
+.zone-meta b { color: var(--lv, var(--blue)); font-variant-numeric: tabular-nums; }
 .zone-event { font-size: .82rem; font-weight: 700; color: var(--ink-2); padding-top: 10px; border-top: 1px solid var(--line); }
 .zone-event span { margin-right: 6px; color: var(--orange); }
-.zones-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-top: 14px; font-size: .8rem; color: var(--ink-3); }
+.zones + .legend { margin-top: 14px; }
 
 /* ───── 메인: 챗봇 안내 ───── */
 .ask {
