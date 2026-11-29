@@ -1,3 +1,7 @@
+import os
+import re
+import uuid
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -32,11 +36,15 @@ def create(request):
 
         form = CharacterForm(request.POST, request.FILES)      # 사진은 request.FILES 로 들어와요
         if form.is_valid():
+            photo = form.cleaned_data["photo"]
+            # 원래 파일명(이름·날짜가 들어있을 수 있음) 대신 추측할 수 없는 랜덤 이름으로 저장
+            ext = os.path.splitext(photo.name)[1].lower()
+            photo.name = uuid.uuid4().hex + (ext if re.fullmatch(r"\.[a-z0-9]{1,5}", ext) else ".jpg")
             job = CharacterJob.objects.create(
                 user=request.user,
                 nickname=form.cleaned_data["nickname"],
                 tone=form.cleaned_data["tone"],
-                photo=form.cleaned_data["photo"],
+                photo=photo,
             )
             return redirect("characters:job", job_id=job.pk)
     else:
