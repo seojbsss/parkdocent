@@ -52,5 +52,10 @@ class ProfileForm(forms.ModelForm):
         labels = {
             "transport": "주로 어떻게 오세요?",
             "favorite_zone": "자주 가는 곳",
-            "prefers_quiet": "사람 적은 한산한 곳이 좋아요",
+            "prefers_quiet": "사람 적은 곳이 좋아요. 한산한 곳 위주로 추천해 주세요.",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("age_group", "interests", "favorite_zone", "prefers_quiet"):  # 회원가입처럼 콜론 없이
+            self.fields[name].label_suffix = ""
