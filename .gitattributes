@@ -1,0 +1,3 @@
+# Windows 배치파일은 항상 CRLF 로 받기 (cmd 가 LF 줄바꿈을 잘못 읽는 문제 방지)
+*.bat text eol=crlf
+*.cmd text eol=crlf
