@@ -18,7 +18,7 @@ pip install -q -r requirements.txt
 if not exist ".env" copy ".env.example" ".env" >nul
 echo [2/4] DB 준비 (migrate)
 python manage.py migrate --noinput
-echo [3/4] 데이터 넣기 (구역 - 예측표 - 공연 - 공휴일)
+echo [3/4] 데이터 넣기 (구역 - 예측표 - 공연 - 편의시설 - 공휴일)
 python manage.py load_zones
 python manage.py load_stats
 python manage.py load_events
