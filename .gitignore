@@ -20,3 +20,4 @@ __pycache__/
 .idea/
 staticfiles/
 .ipynb_checkpoints/
+ngrok.exe
